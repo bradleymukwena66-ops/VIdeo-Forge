@@ -124,6 +124,7 @@ function youtubeUrl(query) {
 function localIdeas(form) {
   const topic = form.topic.trim() || 'your next creative project'
   const topicShort = topic.replace(/[.!?]+$/, '')
+  const is3D = /3d/i.test(form.format) || /\b3d\b/i.test(topic)
   return FALLBACK_IDEAS.map((idea, index) => ({
     ...idea,
     id: `local-${Date.now()}-${index}`,
@@ -133,6 +134,7 @@ function localIdeas(form) {
     angle: index === 1 ? `Make ${topicShort.toLowerCase()} the core loop, then keep the first playable version intentionally small.` : idea.angle,
     format: form.format,
     duration: form.duration,
+    assets: idea.assets.map((group) => group.type === '2D art' && is3D ? { ...group, type: '3D art', items: ['Low-poly environment kit', 'Player character model', 'Three animation-ready props'] } : group.type === 'Godot features' && is3D ? { ...group, items: ['Camera3D + spring arm setup', 'CollisionShape3D physics', 'Resource-driven interaction data'] } : group),
     research: idea.research.map((item) => ({ ...item, query: `Godot 4 ${topicShort} ${item.query}` }))
   }))
 }
@@ -192,7 +194,24 @@ export default function App() {
   }, [form, ideas, selectedId])
 
   const update = (key, value) => setForm((current) => ({ ...current, [key]: value }))
-  const applyPreset = (preset) => setForm((current) => ({ ...current, ...preset }))
+  const applyPreset = (preset) => {
+    setForm((current) => ({ ...current, ...preset }))
+    setNotice('Preset loaded. Generate ideas when you are ready.')
+  }
+
+  const jumpToBrief = () => {
+    setMobileOpen(false)
+    document.querySelector('.brief-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
+
+  const resetStudio = () => {
+    setForm(DEFAULT_FORM)
+    setIdeas(FALLBACK_IDEAS)
+    setSelectedId(FALLBACK_IDEAS[0].id)
+    localStorage.removeItem('videoforge-session')
+    setNotice('Starter brief restored and local session cleared.')
+    jumpToBrief()
+  }
 
   async function generateIdeas() {
     setGenerating(true)
@@ -215,10 +234,15 @@ export default function App() {
     }
   }
 
-  function copyBoard(idea) {
+  async function copyBoard(idea) {
     const text = [`VIDEOFORGE / ${idea.title}`, 'GODOT 4 BUILD PLAN', '', `Hook: ${idea.hook}`, `Core loop: ${idea.angle}`, '', 'BUILD MAP', ...idea.scenes.map((scene) => `${scene.time}  ${scene.title} — ${scene.detail}`), '', 'GODOT KIT', ...idea.assets.flatMap((group) => [`${group.type}:`, ...group.items.map((item) => `- ${item}`)]), '', 'GODOT RESEARCH', ...idea.research.map((item) => `- ${item.title}: ${item.query}`)].join('\n')
-    navigator.clipboard?.writeText(text)
-    setNotice('Production board copied to your clipboard.')
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error('Clipboard unavailable')
+      await navigator.clipboard.writeText(text)
+      setNotice('Production board copied to your clipboard.')
+    } catch {
+      setNotice('Clipboard access is blocked here. Select the board text and copy it manually.')
+    }
   }
 
   return <div className="app-shell">
@@ -226,12 +250,12 @@ export default function App() {
     <aside className={`side-rail ${mobileOpen ? 'rail-open' : ''}`}>
       <div className="brand"><span className="brand-mark">VF</span><span className="brand-name">VideoForge</span></div>
       <div className="rail-rule" />
-      <nav className="rail-nav"><button className="rail-item active"><Icon name="spark" size={18} /><span>Idea studio</span></button><button className="rail-item" onClick={() => setNotice('History is stored locally in this browser for the first release.')}><Icon name="layers" size={18} /><span>Sessions</span></button><button className="rail-item" onClick={() => setNotice('Godot templates are coming next. For now, start from any generated idea.')}><Icon name="bookmark" size={18} /><span>Templates</span></button></nav>
+      <nav className="rail-nav"><button className="rail-item active" onClick={jumpToBrief}><Icon name="spark" size={18} /><span>Idea studio</span></button><button className="rail-item" onClick={() => { setNotice('Your current session is saved locally in this browser.'); jumpToBrief() }}><Icon name="layers" size={18} /><span>Sessions</span></button><button className="rail-item" onClick={() => { applyPreset({ topic: 'A small 3D Godot exploration game about discovering a floating ruin', audience: 'Players who like atmospheric exploration', format: '3D exploration prototype' }); jumpToBrief() }}><Icon name="bookmark" size={18} /><span>Templates</span></button></nav>
       <div className="rail-bottom"><div className="rail-status"><span className="signal-dot" /><span><strong>Studio mode</strong><small>AI + local fallback / Godot</small></span></div><span className="mono version">v0.1</span></div>
     </aside>
     <main className="main-content">
-      <div className="topbar"><div><span className="eyebrow mono">IDEA STUDIO / 001</span><h1>Turn a loose thought into a <em>buildable</em> plan.</h1></div><div className="topbar-right"><span className="connection"><span className="signal-dot" /> Godot-aware AI connected</span><button className="button button-ghost refresh-button" onClick={() => { setIdeas(FALLBACK_IDEAS); setSelectedId(FALLBACK_IDEAS[0].id); setNotice('Loaded the starter signal set.') }}><Icon name="refresh" size={15} /> Reset</button></div></div>
-      <section className="brief-panel"><div className="panel-heading"><div><span className="eyebrow mono">01 / CREATIVE BRIEF</span><h2>Set the signal</h2></div><div className="panel-tools"><span className="engine-lock"><span className="signal-dot" /> GODOT 4 ONLY</span><span className="panel-note">{form.topic.length}/120</span></div></div><div className="brief-grid"><Field label="Game premise"><textarea maxLength="120" value={form.topic} onChange={(event) => update('topic', event.target.value)} placeholder="What game do you want to build?" /></Field><Field label="Player audience"><input value={form.audience} onChange={(event) => update('audience', event.target.value)} placeholder="Who should care?" /></Field><Field label="Target platform"><select value={form.platform} onChange={(event) => update('platform', event.target.value)}><option>PC + Web</option><option>PC only</option><option>Android</option><option>Web export</option><option>Desktop + mobile</option></select></Field><Field label="Tone"><select value={form.tone} onChange={(event) => update('tone', event.target.value)}><option>Smart + practical</option><option>Warm + personal</option><option>Bold + contrarian</option><option>Playful + fast</option><option>Cinematic + reflective</option></select></Field><Field label="Game genre / scope"><select value={form.format} onChange={(event) => update('format', event.target.value)}><option>2D puzzle prototype</option><option>Top-down action prototype</option><option>Platformer vertical slice</option><option>Cozy management prototype</option><option>UI-heavy strategy prototype</option></select></Field><Field label="Prototype size"><select value={form.duration} onChange={(event) => update('duration', event.target.value)}><option>Weekend prototype</option><option>1–2 week build</option><option>1 month vertical slice</option><option>Small polished demo</option></select></Field></div><div className="preset-row"><span className="preset-label mono">QUICK START</span><button className="preset" onClick={() => applyPreset({ topic: 'A cozy 2D puzzle game about restoring a lighthouse', audience: 'Players who like cozy puzzle games', format: '2D puzzle prototype' })}>Cozy puzzle</button><button className="preset" onClick={() => applyPreset({ topic: 'A fast top-down game where every dash changes the arena', audience: 'Players who like short action runs', format: 'Top-down action prototype' })}>Action loop</button><button className="preset" onClick={() => applyPreset({ topic: 'A tiny robot garden that players program with three commands', audience: 'Players who enjoy creative problem solving', format: 'Cozy management prototype' })}>System toy</button></div><div className="brief-actions"><span className="helper-text"><span className="signal-dot" /> AI will return 3 distinct game directions, not three versions of the same idea.</span><button className="button button-primary" onClick={generateIdeas} disabled={generating}>{generating ? <><span className="spinner" /> Forging ideas…</> : <><Icon name="spark" size={16} /> Generate ideas <Icon name="arrow" size={16} /></>}</button></div></section>
+      <div className="topbar"><div><span className="eyebrow mono">IDEA STUDIO / 001</span><h1>Turn a loose thought into a <em>buildable</em> plan.</h1></div><div className="topbar-right"><span className="connection"><span className="signal-dot" /> Godot-aware AI connected</span><button className="button button-ghost refresh-button" onClick={resetStudio}><Icon name="refresh" size={15} /> Reset</button></div></div>
+      <section className="brief-panel"><div className="panel-heading"><div><span className="eyebrow mono">01 / CREATIVE BRIEF</span><h2>Set the signal</h2></div><div className="panel-tools"><span className="engine-lock"><span className="signal-dot" /> GODOT 4 ONLY</span><span className="panel-note">{form.topic.length}/120</span></div></div><div className="brief-grid"><Field label="Game premise"><textarea maxLength="120" value={form.topic} onChange={(event) => update('topic', event.target.value)} placeholder="What game do you want to build?" /></Field><Field label="Player audience"><input value={form.audience} onChange={(event) => update('audience', event.target.value)} placeholder="Who should care?" /></Field><Field label="Target platform"><select value={form.platform} onChange={(event) => update('platform', event.target.value)}><option>PC + Web</option><option>PC only</option><option>Android</option><option>Web export</option><option>Desktop + mobile</option></select></Field><Field label="Tone"><select value={form.tone} onChange={(event) => update('tone', event.target.value)}><option>Smart + practical</option><option>Warm + personal</option><option>Bold + contrarian</option><option>Playful + fast</option><option>Cinematic + reflective</option></select></Field><Field label="Game genre / scope"><select value={form.format} onChange={(event) => update('format', event.target.value)}><option>2D puzzle prototype</option><option>3D exploration prototype</option><option>3D action prototype</option><option>3D puzzle prototype</option><option>Top-down action prototype</option><option>Platformer vertical slice</option><option>Cozy management prototype</option><option>UI-heavy strategy prototype</option></select></Field><Field label="Prototype size"><select value={form.duration} onChange={(event) => update('duration', event.target.value)}><option>Weekend prototype</option><option>1–2 week build</option><option>1 month vertical slice</option><option>Small polished demo</option></select></Field></div><div className="preset-row"><span className="preset-label mono">QUICK START</span><button className="preset" onClick={() => applyPreset({ topic: 'A cozy 2D puzzle game about restoring a lighthouse', audience: 'Players who like cozy puzzle games', format: '2D puzzle prototype' })}>Cozy puzzle</button><button className="preset" onClick={() => applyPreset({ topic: 'A fast top-down game where every dash changes the arena', audience: 'Players who like short action runs', format: 'Top-down action prototype' })}>Action loop</button><button className="preset" onClick={() => applyPreset({ topic: 'A tiny robot garden that players program with three commands', audience: 'Players who enjoy creative problem solving', format: 'Cozy management prototype' })}>System toy</button></div><div className="brief-actions"><span className="helper-text"><span className="signal-dot" /> AI will return 3 distinct game directions, not three versions of the same idea.</span><button className="button button-primary" onClick={generateIdeas} disabled={generating}>{generating ? <><span className="spinner" /> Forging ideas…</> : <><Icon name="spark" size={16} /> Generate ideas <Icon name="arrow" size={16} /></>}</button></div></section>
       <section className="ideas-section"><div className="section-header"><div><span className="eyebrow mono">02 / IDEA SHELF</span><h2>Pick the strongest game signal <span className="count-badge">{ideas.length}</span></h2></div><span className="section-caption">Compare by hook, core loop, and how realistic it is to build in Godot.</span></div><div className="idea-grid">{ideas.map((idea, index) => <IdeaCard key={idea.id} idea={idea} index={index} selected={idea.id === selectedId} onSelect={setSelectedId} />)}</div></section>
       <div className="notice"><span className="notice-mark"><Icon name="spark" size={14} /></span><span>{notice}</span></div>
       <footer><span>VideoForge / a focused planning desk for independent Godot developers</span><span className="mono">GODOT RESEARCH LINKS / NO YOUTUBE API KEY</span></footer>
