@@ -138,10 +138,21 @@ async function generateWithAI(input) {
   const apiKey = process.env.BUILT_IN_FORGE_API_KEY || process.env.MANUS_API_KEY
   if (!apiUrl || !apiKey) throw new Error('Managed AI credentials are not available')
   const prompt = `You are a sharp Godot game designer and technical producer. Create exactly 3 clearly different, buildable Godot game concepts from this brief. Return only valid JSON, with this shape: {"ideas":[{"title":"string","hook":"string","summary":"string","angle":"string","score":"short label","why":"string","scenes":[{"time":"00:00","title":"string","detail":"string"}],"assets":[{"type":"Godot scenes|2D art|Godot features|Audio|UI + polish","color":"green|blue|lilac|orange|pink","items":["string"]}],"research":[{"title":"string","query":"YouTube search query","purpose":"string"}]}]}. Include 5 concise gameplay/implementation beats, 5 asset groups (Godot scenes, 2D art, Godot features, Audio, UI + polish), and 3 Godot-specific research items. Recommend Godot 4 nodes, scenes, scripts, Resources, signals, and practical prototype features. Research queries should point to Godot development videos, not generic video-production results. Any external assets must be licensed before reuse. Return no markdown fences and no trailing commas. Be specific and useful, not generic. Brief: ${JSON.stringify(input)}`
-  const response = await fetch(`${apiUrl.replace(/\/$/, '')}/v1/chat/completions`, { method: 'POST', headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ model: 'gpt-5-mini', max_completion_tokens: 2400, response_format: { type: 'json_object' }, messages: [{ role: 'system', content: 'Return concise, valid JSON only.' }, { role: 'user', content: prompt }] }) })
-  const data = await response.json()
-  if (!response.ok || data?.error) throw new Error(data?.error?.message || `AI request failed (${response.status})`)
-  return sanitizeIdeas(contentFromCompletion(data), input)
+  const endpoint = `${apiUrl.replace(/\/$/, '')}/v1/chat/completions`
+  const request = async (body) => {
+    const response = await fetch(endpoint, { method: 'POST', headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+    const data = await response.json()
+    if (!response.ok || data?.error) throw new Error(data?.error?.message || `AI request failed (${response.status})`)
+    return data
+  }
+  const payload = { model: 'gemini-3.8-flash', max_tokens: 4096, messages: [{ role: 'system', content: 'Return concise, valid JSON only. Do not use markdown fences.' }, { role: 'user', content: prompt }] }
+  try {
+    return sanitizeIdeas(contentFromCompletion(await request(payload)), input)
+  } catch (firstError) {
+    console.warn('[VideoForge] Retrying AI with a clean request:', firstError.message)
+    const { response_format: ignored, ...retryPayload } = payload
+    return sanitizeIdeas(contentFromCompletion(await request(retryPayload)), input)
+  }
 }
 
 async function readBody(req) {

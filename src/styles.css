@@ -73,6 +73,9 @@ h3 { font-size: 15px; letter-spacing: -.02em; }
 .brief-panel { border: 1px solid var(--line); background: linear-gradient(145deg, rgba(23, 34, 47, .75), rgba(13,19,28,.92)); padding: 22px 23px 20px; position: relative; overflow: hidden; }
 .brief-panel::before { content: ''; position: absolute; height: 1px; left: 0; right: 30%; top: 0; background: linear-gradient(90deg, var(--chartreuse), transparent); opacity: .75; }
 .panel-heading, .section-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; }
+.panel-tools { display: flex; align-items: center; gap: 13px; }
+.engine-lock { display: inline-flex; align-items: center; gap: 7px; padding: 5px 7px; border: 1px solid rgba(200,243,90,.22); color: var(--chartreuse); background: rgba(200,243,90,.07); font: 9px var(--mono); letter-spacing: .08em; }
+.engine-lock .signal-dot { width: 4px; height: 4px; box-shadow: none; }
 .panel-heading h2 { margin-top: 7px; }
 .panel-note { font: 10px var(--mono); color: var(--muted-2); }
 .brief-grid { display: grid; grid-template-columns: 1.65fr 1.25fr 1fr; gap: 18px 15px; margin-top: 23px; }
@@ -85,6 +88,10 @@ h3 { font-size: 15px; letter-spacing: -.02em; }
 .field select { appearance: none; background-image: linear-gradient(45deg, transparent 50%, #82909c 50%), linear-gradient(135deg, #82909c 50%, transparent 50%); background-position: calc(100% - 15px) 17px, calc(100% - 11px) 17px; background-size: 4px 4px, 4px 4px; background-repeat: no-repeat; padding-right: 29px; }
 .field select option { background: #121a24; }
 .brief-actions { display: flex; justify-content: space-between; align-items: center; gap: 18px; margin-top: 22px; padding-top: 17px; border-top: 1px solid var(--line); }
+.preset-row { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; margin-top: 15px; }
+.preset-label { color: var(--muted-2); font-size: 9px; margin-right: 3px; }
+.preset { color: var(--muted); background: rgba(255,255,255,.025); border: 1px solid var(--line); border-radius: 3px; padding: 6px 8px; font-size: 10px; transition: color .18s, background .18s, border-color .18s; }
+.preset:hover { color: var(--chartreuse); border-color: rgba(200,243,90,.35); background: var(--chartreuse-dim); }
 .helper-text { color: var(--muted-2); font-size: 11px; display: inline-flex; gap: 8px; align-items: center; }
 .helper-text .signal-dot { width: 4px; height: 4px; box-shadow: none; }
 .spinner { width: 12px; height: 12px; border: 1.5px solid rgba(16,21,9,.35); border-top-color: #101509; border-radius: 50%; animation: spin .7s linear infinite; }
@@ -106,6 +113,8 @@ h3 { font-size: 15px; letter-spacing: -.02em; }
 .idea-card h3 { margin-top: 22px; font-size: 18px; line-height: 1.1; }
 .hook { color: var(--chartreuse); font-size: 12px; line-height: 1.45; margin-top: 12px; min-height: 52px; }
 .summary { color: var(--muted); font-size: 11px; line-height: 1.5; margin-top: 11px; }
+.angle { color: #b9c4cc; font-size: 10px; line-height: 1.45; margin-top: 12px; padding: 8px 9px; border-left: 2px solid rgba(119,168,255,.7); background: rgba(119,168,255,.055); }
+.angle .mono { display: block; color: var(--cobalt); font-size: 8px; letter-spacing: .1em; margin-bottom: 4px; }
 .idea-meta { display: flex; gap: 13px; color: var(--muted-2); font: 9px var(--mono); margin-top: 17px; }
 .idea-meta span { display: inline-flex; align-items: center; gap: 5px; }
 .card-footer { margin-top: auto; padding-top: 15px; border-top: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; gap: 10px; }
@@ -120,6 +129,7 @@ footer .mono { font-size: 8px; }
 .board { border-left: 1px solid var(--line); background: rgba(12,18,26,.88); padding: 33px 24px 28px; min-height: 100vh; overflow: auto; }
 .board-head { display: flex; justify-content: space-between; gap: 15px; }
 .board-head h2 { font-size: 23px; margin-top: 10px; line-height: 1.1; max-width: 270px; }
+.board-copy { padding: 7px 9px; font-size: 9px; white-space: nowrap; }
 .icon-button { width: 32px; height: 32px; display: inline-grid; place-items: center; color: var(--muted); border: 1px solid var(--line); background: transparent; border-radius: 4px; flex: 0 0 auto; transition: color .18s, border-color .18s, background .18s; }
 .icon-button:hover { color: var(--chartreuse); border-color: rgba(200,243,90,.4); background: var(--chartreuse-dim); }
 .board-summary { color: var(--muted); font-size: 12px; line-height: 1.5; max-width: 320px; margin-top: 14px; }
