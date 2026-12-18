@@ -9,6 +9,7 @@ A solo developer can enter a topic and creative preferences, generate several ta
 - Target platform.
 - Tone.
 - Game genre and scope.
+- The genre/scope selector must include usable 3D Godot prototype options as well as 2D options.
 
 ## Generated idea shelf
 Each generated idea must include:
@@ -25,6 +26,7 @@ For the selected idea, show:
 - Concept summary.
 - Gameplay loop and Godot implementation outline.
 - Asset checklist covering Godot scenes, sprites, tilesets, UI, audio, particles, shaders, and scripts.
+- For 3D concepts, the asset checklist must include 3D art and Godot 3D implementation features such as Camera3D, CharacterBody3D, CollisionShape3D, and WorldEnvironment.
 - Godot YouTube research references and relevant search queries.
 - A practical next step for the Godot build.
 
@@ -39,4 +41,5 @@ Provide Godot-specific research links and queries rather than generic game-devel
 - No login required for the first release.
 - Generated sessions persist locally in the browser.
 - The app should be usable even without a successful AI call. All fallback concepts must remain Godot-specific.
+- AI requests must have a bounded timeout so the deterministic fallback appears promptly when the managed service is slow or unavailable.
 - Keep UI fast and avoid heavy media downloads.
