@@ -1,0 +1,42 @@
+# VideoForge requirements
+
+## Core user goal
+A solo developer can enter a topic and creative preferences, generate several tailored game ideas, compare them, select one, and receive a practical Godot prototype plan with recommended assets and Godot YouTube research references.
+
+## Required inputs
+- Topic or rough premise.
+- Target audience.
+- Target platform.
+- Tone.
+- Game genre and scope.
+
+## Generated idea shelf
+Each generated idea must include:
+- Title.
+- Hook.
+- Short summary.
+- Suggested angle.
+- A compact build signal such as scope, player fit, or implementation risk.
+
+The interface must present multiple ideas as comparable cards and provide a clear selection action.
+
+## Selected production board
+For the selected idea, show:
+- Concept summary.
+- Gameplay loop and Godot implementation outline.
+- Asset checklist covering Godot scenes, sprites, tilesets, UI, audio, particles, shaders, and scripts.
+- Godot YouTube research references and relevant search queries.
+- A practical next step for the Godot build.
+
+## AI behavior
+Use the managed Manus LLM through a server-side endpoint. Request structured JSON, validate it, and gracefully fall back to local deterministic examples if the service is unavailable or returns malformed output. Never expose the server credential in client code.
+
+## YouTube behavior
+Provide Godot-specific research links and queries rather than generic game-development results. Include a short usage note that research videos are references and any external assets must be licensed before reuse.
+
+## Runtime and UX
+- Responsive for everyday laptop use, including an 8 GB RAM HP 14.
+- No login required for the first release.
+- Generated sessions persist locally in the browser.
+- The app should be usable even without a successful AI call. All fallback concepts must remain Godot-specific.
+- Keep UI fast and avoid heavy media downloads.

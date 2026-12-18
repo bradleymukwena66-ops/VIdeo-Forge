@@ -1,0 +1,242 @@
+import { useEffect, useMemo, useState } from 'react'
+import './styles.css'
+
+const DEFAULT_FORM = {
+  topic: 'A small 2D Godot game about rebuilding a lighthouse',
+  audience: 'Players who like cozy puzzle games',
+  platform: 'PC + Web',
+  tone: 'Smart + practical',
+  format: '2D puzzle prototype',
+  duration: '1–2 week build'
+}
+
+const FALLBACK_IDEAS = [
+  {
+    id: 'godot-01', title: 'Lighthouse Keeper',
+    hook: 'Rebuild a storm-battered lighthouse one tiny repair at a time — but every light you restore changes the island.',
+    summary: 'A cozy 2D puzzle prototype where players route power, repair rooms, and choose which parts of the island wake up first.',
+    angle: 'A compact resource-routing loop with strong atmosphere and readable progression.', duration: '1–2 week build', format: '2D puzzle prototype', score: 'High signal', why: 'Small scope, clear loop, and a strong visual identity.',
+    scenes: [
+      { time: '00:00', title: 'Player promise', detail: 'Move through a dark lighthouse and restore one working beam.' },
+      { time: '00:30', title: 'Core loop', detail: 'Explore, collect parts, connect power nodes, then test the light.' },
+      { time: '02:00', title: 'First choice', detail: 'Let the player choose between the harbor, greenhouse, or radio room.' },
+      { time: '04:00', title: 'Escalation', detail: 'Add storms that scramble routes and force a faster repair decision.' },
+      { time: '06:00', title: 'Prototype win', detail: 'End with a lit island silhouette and one unlocked story beat.' }
+    ],
+    assets: [
+      { type: 'Godot scenes', items: ['Main.tscn level scene', 'Modular lighthouse room scenes', 'Reusable interactable scene'], color: 'green' },
+      { type: '2D art', items: ['16x16 tileset', 'Keeper character spritesheet', 'Three repair-state props'], color: 'blue' },
+      { type: 'Godot features', items: ['Grid-based power nodes', 'Resource signals', 'Save state with Resource'], color: 'lilac' },
+      { type: 'Audio', items: ['Storm ambience', 'Switch and repair SFX', 'Short discovery stinger'], color: 'orange' },
+      { type: 'UI + polish', items: ['Repair radial menu', 'Objective tracker', 'Colorblind-safe power paths'], color: 'pink' }
+    ],
+    research: [
+      { title: 'Godot 2D puzzle architecture', query: 'Godot 4 2D puzzle game architecture signals grid', purpose: 'Study scene composition, signals, and a clean reusable interactable pattern.' },
+      { title: 'Godot TileMap workflow', query: 'Godot 4 TileMap layered tileset tutorial', purpose: 'Reference a lightweight tileset workflow for a small prototype.' },
+      { title: 'Godot save systems', query: 'Godot 4 save game Resource tutorial', purpose: 'Compare simple save approaches before adding persistence.' }
+    ]
+  },
+  {
+    id: 'godot-02', title: 'Pocket Weather Station',
+    hook: 'Predict the next storm with three instruments, one tiny island, and data that keeps changing.',
+    summary: 'A top-down observation game where reading wind, cloud, and tide signals lets the player plan safe routes for island residents.',
+    angle: 'Make information the mechanic: the player wins by noticing patterns, not by moving faster.', duration: '1–2 week build', format: 'Top-down observation prototype', score: 'Clear loop', why: 'A satisfying information mechanic with minimal art requirements.',
+    scenes: [
+      { time: '00:00', title: 'Read the island', detail: 'Show three instruments and a boat waiting at the dock.' },
+      { time: '00:45', title: 'Make a forecast', detail: 'Let the player compare wind direction, cloud color, and tide level.' },
+      { time: '02:00', title: 'Commit a route', detail: 'Choose which delivery boat can safely leave before the storm.' },
+      { time: '04:00', title: 'Learn the pattern', detail: 'Introduce one false signal and a more reliable visual clue.' },
+      { time: '06:00', title: 'Score the forecast', detail: 'Reward correct predictions with new instruments and island reactions.' }
+    ],
+    assets: [
+      { type: 'Godot scenes', items: ['Island map scene', 'Instrument panel scene', 'Boat route scene'], color: 'green' },
+      { type: '2D art', items: ['Top-down island tileset', 'Animated weather icons', 'Three boat sprites'], color: 'blue' },
+      { type: 'Godot features', items: ['Autoload weather state', 'Timer-driven forecast cycle', 'Data-driven Resource instruments'], color: 'lilac' },
+      { type: 'Audio', items: ['Wind intensity layers', 'Instrument click SFX', 'Soft success cue'], color: 'orange' },
+      { type: 'UI + polish', items: ['Forecast timeline', 'Accessible icon legend', 'End-of-day summary panel'], color: 'pink' }
+    ],
+    research: [
+      { title: 'Godot autoload state', query: 'Godot 4 autoload game state tutorial', purpose: 'Learn a small, maintainable state layer for changing weather data.' },
+      { title: 'Godot timers and signals', query: 'Godot 4 Timer signals gameplay tutorial', purpose: 'Reference clean time-based events for forecast cycles.' },
+      { title: 'Godot data driven design', query: 'Godot 4 custom Resource data driven game design', purpose: 'See how to keep instruments and rules editable without hardcoding.' }
+    ]
+  },
+  {
+    id: 'godot-03', title: 'Garden of Small Machines',
+    hook: 'Grow a tiny mechanical garden by programming friendly robots with only three commands.',
+    summary: 'A cozy automation puzzle where players place simple instructions, watch the machines work, and redesign the garden when the system breaks.',
+    angle: 'A friendly first programming game with visual feedback and a deliberately tiny command set.', duration: '1 month vertical slice', format: 'Cozy automation prototype', score: 'Best learning loop', why: 'Teaches one mechanic at a time and creates shareable solutions.',
+    scenes: [
+      { time: '00:00', title: 'The tiny machine', detail: 'Place a robot beside a seed and give it one command.' },
+      { time: '00:40', title: 'Three commands', detail: 'Introduce move, water, and turn as the entire first level vocabulary.' },
+      { time: '02:00', title: 'A broken garden', detail: 'Let the player debug a loop by watching the robot repeat a mistake.' },
+      { time: '04:00', title: 'Share the solution', detail: 'Show a compact replay card that can be saved or shared as text.' },
+      { time: '06:00', title: 'Vertical slice', detail: 'End with a greenhouse upgrade and a new puzzle modifier.' }
+    ],
+    assets: [
+      { type: 'Godot scenes', items: ['Level scene with grid', 'Robot character scene', 'Command palette scene'], color: 'green' },
+      { type: '2D art', items: ['Modular garden tiles', 'Four-frame robot animation', 'Seed and plant states'], color: 'blue' },
+      { type: 'Godot features', items: ['Command queue Resource', 'Grid movement tween', 'Undo with state snapshots'], color: 'lilac' },
+      { type: 'Audio', items: ['Soft robot motor loop', 'Plant growth chime', 'Error beep with pitch shift'], color: 'orange' },
+      { type: 'UI + polish', items: ['Drag-and-drop command row', 'Step-through debug button', 'Level complete card'], color: 'pink' }
+    ],
+    research: [
+      { title: 'Godot grid movement', query: 'Godot 4 grid based movement 2D puzzle tutorial', purpose: 'Study predictable grid movement and tween timing.' },
+      { title: 'Godot undo systems', query: 'Godot 4 undo redo state snapshots puzzle game', purpose: 'Compare simple snapshot approaches for forgiving puzzle design.' },
+      { title: 'Godot drag and drop UI', query: 'Godot 4 drag and drop Control nodes tutorial', purpose: 'Reference a command palette that feels good on desktop and web.' }
+    ]
+  }
+]
+
+function Icon({ name, size = 18 }) {
+  const paths = {
+    spark: <><path d="m12 2 1.8 6.2L20 10l-6.2 1.8L12 18l-1.8-6.2L4 10l6.2-1.8L12 2Z" /><path d="m19 16 .8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16Z" /></>,
+    play: <path d="m9 5 10 7-10 7V5Z" fill="currentColor" stroke="none" />,
+    arrow: <><path d="M5 12h14" /><path d="m13 6 6 6-6 6" /></>,
+    plus: <><path d="M12 5v14" /><path d="M5 12h14" /></>,
+    check: <path d="m5 12 4 4L19 6" />,
+    copy: <><rect x="8" y="8" width="11" height="11" rx="2" /><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" /></>,
+    external: <><path d="M14 5h5v5" /><path d="m19 5-8 8" /><path d="M18 13v4a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4" /></>,
+    clock: <><circle cx="12" cy="12" r="8" /><path d="M12 8v4l2.5 1.5" /></>,
+    video: <><rect x="3" y="6" width="13" height="12" rx="2" /><path d="m16 10 5-3v10l-5-3" /></>,
+    layers: <><path d="m12 3 8 4-8 4-8-4 8-4Z" /><path d="m4 12 8 4 8-4" /><path d="m4 16 8 4 8-4" /></>,
+    film: <><rect x="4" y="4" width="16" height="16" rx="2" /><path d="M8 4v16M16 4v16M4 8h4M16 8h4M4 16h4M16 16h4" /></>,
+    refresh: <><path d="M20 11a8 8 0 0 0-14.7-4L4 9" /><path d="M4 4v5h5" /><path d="M4 13a8 8 0 0 0 14.7 4L20 15" /><path d="M20 20v-5h-5" /></>,
+    bookmark: <path d="M6 4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18l-6-4-6 4V4Z" />,
+    menu: <><path d="M4 7h16M4 12h16M4 17h16" /></>
+  }
+  return <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{paths[name]}</svg>
+}
+
+function getStoredSession() {
+  try {
+    return JSON.parse(localStorage.getItem('videoforge-session'))
+  } catch {
+    return null
+  }
+}
+
+function youtubeUrl(query) {
+  return `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`
+}
+
+function localIdeas(form) {
+  const topic = form.topic.trim() || 'your next creative project'
+  const topicShort = topic.replace(/[.!?]+$/, '')
+  return FALLBACK_IDEAS.map((idea, index) => ({
+    ...idea,
+    id: `local-${Date.now()}-${index}`,
+    title: index === 0 ? `${topicShort.split(' ').slice(0, 3).join(' ')}: Signal Repair` : index === 1 ? `${topicShort}: Forecast Loop` : `${topicShort}: Tiny Machines`,
+    hook: index === 0 ? `What if ${topicShort.toLowerCase()} became a game mechanic players can feel in one minute?` : idea.hook,
+    summary: index === 0 ? `A focused Godot prototype that turns ${topicShort.toLowerCase()} into a playable loop with a clear first win.` : idea.summary,
+    angle: index === 1 ? `Make ${topicShort.toLowerCase()} the core loop, then keep the first playable version intentionally small.` : idea.angle,
+    format: form.format,
+    duration: form.duration,
+    research: idea.research.map((item) => ({ ...item, query: `Godot 4 ${topicShort} ${item.query}` }))
+  }))
+}
+
+function Field({ label, children, hint }) {
+  return <label className="field"><span className="field-label">{label}</span>{children}{hint && <span className="field-hint">{hint}</span>}</label>
+}
+
+function Tag({ children, tone = 'default' }) {
+  return <span className={`tag tag-${tone}`}>{children}</span>
+}
+
+function IdeaCard({ idea, index, selected, onSelect }) {
+  return <article className={`idea-card ${selected ? 'is-selected' : ''}`} style={{ '--delay': `${index * 45}ms` }}>
+    <div className="card-topline"><span className="eyebrow mono">0{index + 1} / CONCEPT</span><Tag tone={selected ? 'green' : 'muted'}>{selected ? 'Selected' : idea.score}</Tag></div>
+    <h3>{idea.title}</h3>
+    <p className="hook">“{idea.hook}”</p>
+    <p className="summary">{idea.summary}</p>
+    <div className="idea-meta"><span><Icon name="clock" size={14} /> {idea.duration}</span><span><Icon name="film" size={14} /> {idea.format}</span></div>
+    <div className="card-footer"><span className="why"><span className="signal-dot" /> {idea.why}</span><button className={selected ? 'button button-selected' : 'button button-ghost'} onClick={() => onSelect(idea.id)}>{selected ? <><Icon name="check" size={15} /> On board</> : <>Select idea <Icon name="arrow" size={15} /></>}</button></div>
+  </article>
+}
+
+function AssetGroup({ group }) {
+  return <div className="asset-group">
+    <div className="asset-heading"><span className={`asset-dot asset-${group.color}`} /><span>{group.type}</span><span className="asset-count">{group.items.length} items</span></div>
+    <ul>{group.items.map((item) => <li key={item}><span className="check-box"><Icon name="check" size={12} /></span>{item}</li>)}</ul>
+  </div>
+}
+
+function ProductionBoard({ idea, form, onCopy }) {
+  if (!idea) return <aside className="board empty-board"><div className="empty-icon"><Icon name="bookmark" size={23} /></div><span className="eyebrow mono">SELECT AN IDEA</span><h2>Your Godot board is waiting.</h2><p>Choose the strongest game signal from the shelf and this column will turn it into a buildable Godot plan.</p></aside>
+  return <aside className="board">
+    <div className="board-head"><div><span className="eyebrow mono"><span className="signal-dot" /> SELECTED GODOT SIGNAL</span><h2>{idea.title}</h2></div><button className="icon-button" title="Copy production board" onClick={() => onCopy(idea)}><Icon name="copy" size={17} /></button></div>
+    <p className="board-summary">{idea.angle}</p>
+    <div className="board-stats"><div><span className="stat-label mono">FORMAT</span><strong>{form.format}</strong></div><div><span className="stat-label mono">SCOPE</span><strong>{form.duration}</strong></div><div><span className="stat-label mono">PLATFORM</span><strong>{form.platform}</strong></div></div>
+    <section className="board-section"><div className="section-title"><span className="section-number">01</span><div><span className="eyebrow mono">BUILD MAP</span><h3>Godot build outline</h3></div></div><div className="scene-list">{idea.scenes.map((scene) => <div className="scene" key={scene.time}><span className="scene-time mono">{scene.time}</span><div><strong>{scene.title}</strong><p>{scene.detail}</p></div></div>)}</div></section>
+    <section className="board-section"><div className="section-title"><span className="section-number">02</span><div><span className="eyebrow mono">GODOT KIT</span><h3>Assets + features to build</h3></div></div><div className="asset-list">{idea.assets.map((group) => <AssetGroup key={group.type} group={group} />)}</div></section>
+    <section className="board-section"><div className="section-title"><span className="section-number">03</span><div><span className="eyebrow mono">GODOT RESEARCH SHELF</span><h3>YouTube references</h3></div></div><p className="board-note">Use these as Godot research references. License any external assets before reusing them in a project.</p><div className="research-list">{idea.research.map((item) => <a className="research-card" href={youtubeUrl(item.query)} target="_blank" rel="noreferrer" key={item.title}><div className="research-icon"><Icon name="play" size={13} /></div><div className="research-copy"><strong>{item.title}</strong><span>{item.purpose}</span><small className="mono">YT / {item.query}</small></div><Icon name="external" size={15} /></a>)}</div></section>
+    <div className="next-step"><span className="next-icon"><Icon name="arrow" size={16} /></span><div><span className="eyebrow mono">NEXT MOVE</span><strong>Build the core loop before polishing the menu.</strong></div></div>
+  </aside>
+}
+
+export default function App() {
+  const stored = getStoredSession()
+  const [form, setForm] = useState(stored?.form || DEFAULT_FORM)
+  const [ideas, setIdeas] = useState(stored?.ideas || FALLBACK_IDEAS)
+  const [selectedId, setSelectedId] = useState(stored?.selectedId || FALLBACK_IDEAS[0].id)
+  const [generating, setGenerating] = useState(false)
+  const [notice, setNotice] = useState(stored ? 'Restored your last studio session.' : 'Ready when you are. Tune the brief, then generate.')
+  const [mobileOpen, setMobileOpen] = useState(false)
+  const selectedIdea = useMemo(() => ideas.find((idea) => idea.id === selectedId) || ideas[0], [ideas, selectedId])
+
+  useEffect(() => {
+    localStorage.setItem('videoforge-session', JSON.stringify({ form, ideas, selectedId }))
+  }, [form, ideas, selectedId])
+
+  const update = (key, value) => setForm((current) => ({ ...current, [key]: value }))
+
+  async function generateIdeas() {
+    setGenerating(true)
+    setNotice('Reading the brief and finding the strongest creative angles…')
+    try {
+      const response = await fetch('/api/generate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(form) })
+      if (!response.ok) throw new Error('AI unavailable')
+      const data = await response.json()
+      if (!Array.isArray(data.ideas) || data.ideas.length < 3) throw new Error('Incomplete response')
+      setIdeas(data.ideas)
+      setSelectedId(data.ideas[0].id)
+      setNotice(data.source === 'fallback' ? 'Studio mode is active — showing a local concept set.' : 'Three concepts forged. Pick the one with the clearest signal.')
+    } catch {
+      const nextIdeas = localIdeas(form)
+      setIdeas(nextIdeas)
+      setSelectedId(nextIdeas[0].id)
+      setNotice('AI is taking a breather, so VideoForge built a local concept set instead. You can keep working.')
+    } finally {
+      setGenerating(false)
+    }
+  }
+
+  function copyBoard(idea) {
+    const text = [`VIDEOFORGE / ${idea.title}`, '', `Hook: ${idea.hook}`, `Angle: ${idea.angle}`, '', 'SCENE OUTLINE', ...idea.scenes.map((scene) => `${scene.time}  ${scene.title} — ${scene.detail}`), '', 'ASSETS', ...idea.assets.flatMap((group) => [`${group.type}:`, ...group.items.map((item) => `- ${item}`)]), '', 'YOUTUBE RESEARCH', ...idea.research.map((item) => `- ${item.title}: ${item.query}`)].join('\n')
+    navigator.clipboard?.writeText(text)
+    setNotice('Production board copied to your clipboard.')
+  }
+
+  return <div className="app-shell">
+    <header className="mobile-header"><button className="icon-button" onClick={() => setMobileOpen(!mobileOpen)}><Icon name="menu" /></button><div className="brand"><span className="brand-mark">VF</span><span>VideoForge</span></div><span className="live-badge"><span className="signal-dot" /> LIVE</span></header>
+    <aside className={`side-rail ${mobileOpen ? 'rail-open' : ''}`}>
+      <div className="brand"><span className="brand-mark">VF</span><span className="brand-name">VideoForge</span></div>
+      <div className="rail-rule" />
+      <nav className="rail-nav"><button className="rail-item active"><Icon name="spark" size={18} /><span>Idea studio</span></button><button className="rail-item" onClick={() => setNotice('History is stored locally in this browser for the first release.')}><Icon name="layers" size={18} /><span>Sessions</span></button><button className="rail-item" onClick={() => setNotice('Godot templates are coming next. For now, start from any generated idea.')}><Icon name="bookmark" size={18} /><span>Templates</span></button></nav>
+      <div className="rail-bottom"><div className="rail-status"><span className="signal-dot" /><span><strong>Studio mode</strong><small>AI + local fallback / Godot</small></span></div><span className="mono version">v0.1</span></div>
+    </aside>
+    <main className="main-content">
+      <div className="topbar"><div><span className="eyebrow mono">IDEA STUDIO / 001</span><h1>Turn a loose thought into a <em>buildable</em> plan.</h1></div><div className="topbar-right"><span className="connection"><span className="signal-dot" /> Godot-aware AI connected</span><button className="button button-ghost refresh-button" onClick={() => { setIdeas(FALLBACK_IDEAS); setSelectedId(FALLBACK_IDEAS[0].id); setNotice('Loaded the starter signal set.') }}><Icon name="refresh" size={15} /> Reset</button></div></div>
+      <section className="brief-panel"><div className="panel-heading"><div><span className="eyebrow mono">01 / CREATIVE BRIEF</span><h2>Set the signal</h2></div><span className="panel-note">{form.topic.length}/120</span></div><div className="brief-grid"><Field label="Game premise"><textarea maxLength="120" value={form.topic} onChange={(event) => update('topic', event.target.value)} placeholder="What game do you want to build?" /></Field><Field label="Player audience"><input value={form.audience} onChange={(event) => update('audience', event.target.value)} placeholder="Who should care?" /></Field><Field label="Target platform"><select value={form.platform} onChange={(event) => update('platform', event.target.value)}><option>PC + Web</option><option>PC only</option><option>Android</option><option>Web export</option><option>Desktop + mobile</option></select></Field><Field label="Tone"><select value={form.tone} onChange={(event) => update('tone', event.target.value)}><option>Smart + practical</option><option>Warm + personal</option><option>Bold + contrarian</option><option>Playful + fast</option><option>Cinematic + reflective</option></select></Field><Field label="Game genre / scope"><select value={form.format} onChange={(event) => update('format', event.target.value)}><option>2D puzzle prototype</option><option>Top-down action prototype</option><option>Platformer vertical slice</option><option>Cozy management prototype</option><option>UI-heavy strategy prototype</option></select></Field><Field label="Prototype size"><select value={form.duration} onChange={(event) => update('duration', event.target.value)}><option>Weekend prototype</option><option>1–2 week build</option><option>1 month vertical slice</option><option>Small polished demo</option></select></Field></div><div className="brief-actions"><span className="helper-text"><span className="signal-dot" /> AI will return 3 distinct game directions, not three versions of the same idea.</span><button className="button button-primary" onClick={generateIdeas} disabled={generating}>{generating ? <><span className="spinner" /> Forging ideas…</> : <><Icon name="spark" size={16} /> Generate ideas <Icon name="arrow" size={16} /></>}</button></div></section>
+      <section className="ideas-section"><div className="section-header"><div><span className="eyebrow mono">02 / IDEA SHELF</span><h2>Pick the strongest game signal <span className="count-badge">{ideas.length}</span></h2></div><span className="section-caption">Compare by hook, core loop, and how realistic it is to build in Godot.</span></div><div className="idea-grid">{ideas.map((idea, index) => <IdeaCard key={idea.id} idea={idea} index={index} selected={idea.id === selectedId} onSelect={setSelectedId} />)}</div></section>
+      <div className="notice"><span className="notice-mark"><Icon name="spark" size={14} /></span><span>{notice}</span></div>
+      <footer><span>VideoForge / a focused planning desk for independent Godot developers</span><span className="mono">GODOT RESEARCH LINKS / NO YOUTUBE API KEY</span></footer>
+    </main>
+    <ProductionBoard idea={selectedIdea} form={form} onCopy={copyBoard} />
+  </div>
+}
+
+import { createRoot } from 'react-dom/client'
+
+createRoot(document.getElementById('root')).render(<App />)

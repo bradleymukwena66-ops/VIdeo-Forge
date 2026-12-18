@@ -1,0 +1,209 @@
+import { createServer } from 'node:http'
+import { readFile, stat } from 'node:fs/promises'
+import { extname, join, normalize, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { createServer as createViteServer } from 'vite'
+
+const root = resolve(fileURLToPath(new URL('.', import.meta.url)))
+const port = Number(process.env.PORT || 3000)
+const production = process.env.NODE_ENV === 'production' || process.env.SERVE_DIST === 'true'
+
+const fallbackIdeas = [
+  {
+    title: 'Lighthouse Keeper',
+    hook: 'Rebuild a storm-battered lighthouse one tiny repair at a time — but every light you restore changes the island.',
+    summary: 'A cozy 2D puzzle prototype where players route power, repair rooms, and choose which parts of the island wake up first.',
+    angle: 'A compact resource-routing loop with strong atmosphere and readable progression.', duration: '1–2 week build', format: '2D puzzle prototype', score: 'High signal', why: 'Small scope, clear loop, and a strong visual identity.',
+    scenes: [
+      { time: '00:00', title: 'Player promise', detail: 'Move through a dark lighthouse and restore one working beam.' },
+      { time: '00:30', title: 'Core loop', detail: 'Explore, collect parts, connect power nodes, then test the light.' },
+      { time: '02:00', title: 'First choice', detail: 'Let the player choose between the harbor, greenhouse, or radio room.' },
+      { time: '04:00', title: 'Escalation', detail: 'Add storms that scramble routes and force a faster repair decision.' },
+      { time: '06:00', title: 'Prototype win', detail: 'End with a lit island silhouette and one unlocked story beat.' }
+    ],
+    assets: [
+      { type: 'Godot scenes', items: ['Main.tscn level scene', 'Modular lighthouse room scenes', 'Reusable interactable scene'], color: 'green' },
+      { type: '2D art', items: ['16x16 tileset', 'Keeper character spritesheet', 'Three repair-state props'], color: 'blue' },
+      { type: 'Godot features', items: ['Grid-based power nodes', 'Resource signals', 'Save state with Resource'], color: 'lilac' },
+      { type: 'Audio', items: ['Storm ambience', 'Switch and repair SFX', 'Short discovery stinger'], color: 'orange' },
+      { type: 'UI + polish', items: ['Repair radial menu', 'Objective tracker', 'Colorblind-safe power paths'], color: 'pink' }
+    ],
+    research: [
+      { title: 'Godot 2D puzzle architecture', query: 'Godot 4 2D puzzle game architecture signals grid', purpose: 'Study scene composition, signals, and a clean reusable interactable pattern.' },
+      { title: 'Godot TileMap workflow', query: 'Godot 4 TileMap layered tileset tutorial', purpose: 'Reference a lightweight tileset workflow for a small prototype.' },
+      { title: 'Godot save systems', query: 'Godot 4 save game Resource tutorial', purpose: 'Compare simple save approaches before adding persistence.' }
+    ]
+  },
+  {
+    title: 'Pocket Weather Station',
+    hook: 'Predict the next storm with three instruments, one tiny island, and data that keeps changing.',
+    summary: 'A top-down observation game where reading wind, cloud, and tide signals lets the player plan safe routes for island residents.',
+    angle: 'Make information the mechanic: the player wins by noticing patterns, not by moving faster.', duration: '1–2 week build', format: 'Top-down observation prototype', score: 'Clear loop', why: 'A satisfying information mechanic with minimal art requirements.',
+    scenes: [
+      { time: '00:00', title: 'Read the island', detail: 'Show three instruments and a boat waiting at the dock.' },
+      { time: '00:45', title: 'Make a forecast', detail: 'Let the player compare wind direction, cloud color, and tide level.' },
+      { time: '02:00', title: 'Commit a route', detail: 'Choose which delivery boat can safely leave before the storm.' },
+      { time: '04:00', title: 'Learn the pattern', detail: 'Introduce one false signal and a more reliable visual clue.' },
+      { time: '06:00', title: 'Score the forecast', detail: 'Reward correct predictions with new instruments and island reactions.' }
+    ],
+    assets: [
+      { type: 'Godot scenes', items: ['Island map scene', 'Instrument panel scene', 'Boat route scene'], color: 'green' },
+      { type: '2D art', items: ['Top-down island tileset', 'Animated weather icons', 'Three boat sprites'], color: 'blue' },
+      { type: 'Godot features', items: ['Autoload weather state', 'Timer-driven forecast cycle', 'Data-driven Resource instruments'], color: 'lilac' },
+      { type: 'Audio', items: ['Wind intensity layers', 'Instrument click SFX', 'Soft success cue'], color: 'orange' },
+      { type: 'UI + polish', items: ['Forecast timeline', 'Accessible icon legend', 'End-of-day summary panel'], color: 'pink' }
+    ],
+    research: [
+      { title: 'Godot autoload state', query: 'Godot 4 autoload game state tutorial', purpose: 'Learn a small, maintainable state layer for changing weather data.' },
+      { title: 'Godot timers and signals', query: 'Godot 4 Timer signals gameplay tutorial', purpose: 'Reference clean time-based events for forecast cycles.' },
+      { title: 'Godot data driven design', query: 'Godot 4 custom Resource data driven game design', purpose: 'See how to keep instruments and rules editable without hardcoding.' }
+    ]
+  },
+  {
+    title: 'Garden of Small Machines',
+    hook: 'Grow a tiny mechanical garden by programming friendly robots with only three commands.',
+    summary: 'A cozy automation puzzle where players place simple instructions, watch the machines work, and redesign the garden when the system breaks.',
+    angle: 'A friendly first programming game with visual feedback and a deliberately tiny command set.', duration: '1 month vertical slice', format: 'Cozy automation prototype', score: 'Best learning loop', why: 'Teaches one mechanic at a time and creates shareable solutions.',
+    scenes: [
+      { time: '00:00', title: 'The tiny machine', detail: 'Place a robot beside a seed and give it one command.' },
+      { time: '00:40', title: 'Three commands', detail: 'Introduce move, water, and turn as the entire first level vocabulary.' },
+      { time: '02:00', title: 'A broken garden', detail: 'Let the player debug a loop by watching the robot repeat a mistake.' },
+      { time: '04:00', title: 'Share the solution', detail: 'Show a compact replay card that can be saved or shared as text.' },
+      { time: '06:00', title: 'Vertical slice', detail: 'End with a greenhouse upgrade and a new puzzle modifier.' }
+    ],
+    assets: [
+      { type: 'Godot scenes', items: ['Level scene with grid', 'Robot character scene', 'Command palette scene'], color: 'green' },
+      { type: '2D art', items: ['Modular garden tiles', 'Four-frame robot animation', 'Seed and plant states'], color: 'blue' },
+      { type: 'Godot features', items: ['Command queue Resource', 'Grid movement tween', 'Undo with state snapshots'], color: 'lilac' },
+      { type: 'Audio', items: ['Soft robot motor loop', 'Plant growth chime', 'Error beep with pitch shift'], color: 'orange' },
+      { type: 'UI + polish', items: ['Drag-and-drop command row', 'Step-through debug button', 'Level complete card'], color: 'pink' }
+    ],
+    research: [
+      { title: 'Godot grid movement', query: 'Godot 4 grid based movement 2D puzzle tutorial', purpose: 'Study predictable grid movement and tween timing.' },
+      { title: 'Godot undo systems', query: 'Godot 4 undo redo state snapshots puzzle game', purpose: 'Compare simple snapshot approaches for forgiving puzzle design.' },
+      { title: 'Godot drag and drop UI', query: 'Godot 4 drag and drop Control nodes tutorial', purpose: 'Reference a command palette that feels good on desktop and web.' }
+    ]
+  }
+]
+function fallbackFor(input = {}) {
+  const topic = String(input.topic || 'your next creative project').trim().replace(/[.!?]+$/, '')
+  const firstWords = topic.split(/\s+/).slice(0, 4).join(' ')
+  return fallbackIdeas.map((idea, index) => ({
+    ...idea,
+    id: `fallback-${Date.now()}-${index}`,
+    title: index === 0 ? `${firstWords}: Signal Repair` : index === 1 ? `${firstWords}: Forecast Loop` : `${firstWords}: Tiny Machines`,
+    hook: index === 0 ? `What if ${topic.toLowerCase()} became a game mechanic players can feel in one minute?` : idea.hook,
+    summary: index === 0 ? `A focused Godot prototype that turns ${topic.toLowerCase()} into a playable loop with a clear first win.` : idea.summary,
+    angle: index === 1 ? `Make ${topic.toLowerCase()} the core loop, then keep the first playable version intentionally small.` : idea.angle,
+    duration: input.duration || idea.duration,
+    format: input.format || idea.format,
+    research: idea.research.map((item) => ({ ...item, query: `Godot 4 ${topic} ${item.query}` }))
+  }))
+}
+
+function contentFromCompletion(data) {
+  const content = data?.choices?.[0]?.message?.content
+  if (typeof content !== 'string' || !content.trim()) throw new Error('No completion content')
+  const clean = content.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim()
+  const start = clean.indexOf('{')
+  const end = clean.lastIndexOf('}')
+  return JSON.parse(start >= 0 && end > start ? clean.slice(start, end + 1) : clean)
+}
+
+function sanitizeIdeas(value, input) {
+  if (!value || !Array.isArray(value.ideas) || value.ideas.length < 3) throw new Error('Invalid idea list')
+  return value.ideas.slice(0, 3).map((idea, index) => {
+    const base = fallbackFor(input)[index]
+    const assets = Array.isArray(idea.assets) ? idea.assets : base.assets
+    const scenes = Array.isArray(idea.scenes) ? idea.scenes : base.scenes
+    const research = Array.isArray(idea.research) ? idea.research : base.research
+    return {
+      ...base,
+      id: `ai-${Date.now()}-${index}`,
+      title: String(idea.title || base.title).slice(0, 90),
+      hook: String(idea.hook || base.hook).slice(0, 190),
+      summary: String(idea.summary || base.summary).slice(0, 280),
+      angle: String(idea.angle || base.angle).slice(0, 180),
+      score: String(idea.score || base.score).slice(0, 30),
+      why: String(idea.why || base.why).slice(0, 120),
+      scenes: scenes.slice(0, 6).map((scene, i) => ({ time: String(scene.time || base.scenes[i % base.scenes.length].time), title: String(scene.title || 'Beat'), detail: String(scene.detail || '').slice(0, 180) })),
+      assets: assets.slice(0, 6).map((group, i) => ({ type: String(group.type || base.assets[i % base.assets.length].type), color: String(group.color || base.assets[i % base.assets.length].color), items: Array.isArray(group.items) ? group.items.slice(0, 5).map((item) => String(item).slice(0, 100)) : base.assets[i % base.assets.length].items })),
+      research: research.slice(0, 4).map((item, i) => ({ title: String(item.title || base.research[i % base.research.length].title).slice(0, 90), query: String(item.query || base.research[i % base.research.length].query).slice(0, 180), purpose: String(item.purpose || base.research[i % base.research.length].purpose).slice(0, 180) }))
+    }
+  })
+}
+
+async function generateWithAI(input) {
+  const apiUrl = process.env.BUILT_IN_FORGE_API_URL || process.env.MANUS_API_URL
+  const apiKey = process.env.BUILT_IN_FORGE_API_KEY || process.env.MANUS_API_KEY
+  if (!apiUrl || !apiKey) throw new Error('Managed AI credentials are not available')
+  const prompt = `You are a sharp Godot game designer and technical producer. Create exactly 3 clearly different, buildable Godot game concepts from this brief. Return only valid JSON, with this shape: {"ideas":[{"title":"string","hook":"string","summary":"string","angle":"string","score":"short label","why":"string","scenes":[{"time":"00:00","title":"string","detail":"string"}],"assets":[{"type":"Godot scenes|2D art|Godot features|Audio|UI + polish","color":"green|blue|lilac|orange|pink","items":["string"]}],"research":[{"title":"string","query":"YouTube search query","purpose":"string"}]}]}. Include 5 concise gameplay/implementation beats, 5 asset groups (Godot scenes, 2D art, Godot features, Audio, UI + polish), and 3 Godot-specific research items. Recommend Godot 4 nodes, scenes, scripts, Resources, signals, and practical prototype features. Research queries should point to Godot development videos, not generic video-production results. Any external assets must be licensed before reuse. Return no markdown fences and no trailing commas. Be specific and useful, not generic. Brief: ${JSON.stringify(input)}`
+  const response = await fetch(`${apiUrl.replace(/\/$/, '')}/v1/chat/completions`, { method: 'POST', headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ model: 'gpt-5-mini', max_completion_tokens: 2400, response_format: { type: 'json_object' }, messages: [{ role: 'system', content: 'Return concise, valid JSON only.' }, { role: 'user', content: prompt }] }) })
+  const data = await response.json()
+  if (!response.ok || data?.error) throw new Error(data?.error?.message || `AI request failed (${response.status})`)
+  return sanitizeIdeas(contentFromCompletion(data), input)
+}
+
+async function readBody(req) {
+  let body = ''
+  for await (const chunk of req) body += chunk
+  return body ? JSON.parse(body) : {}
+}
+
+function json(res, status, data) {
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' })
+  res.end(JSON.stringify(data))
+}
+
+const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon' }
+
+async function serveStatic(req, res) {
+  const pathname = new URL(req.url, 'http://localhost').pathname
+  const relative = pathname === '/' ? 'index.html' : pathname.replace(/^\//, '')
+  const base = production ? join(root, 'dist') : root
+  const safe = normalize(join(base, relative))
+  if (!safe.startsWith(base)) return json(res, 403, { error: 'Forbidden' })
+  try {
+    const info = await stat(safe)
+    if (info.isFile()) {
+      const body = await readFile(safe)
+      res.writeHead(200, { 'Content-Type': mime[extname(safe)] || 'application/octet-stream' })
+      res.end(body)
+      return
+    }
+  } catch {}
+  if (production) {
+    const body = await readFile(join(base, 'index.html'))
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' })
+    res.end(body)
+  } else {
+    res.writeHead(404)
+    res.end('Not found')
+  }
+}
+
+const vite = production ? null : await createViteServer({ server: { middlewareMode: true }, appType: 'spa' })
+const server = createServer(async (req, res) => {
+  try {
+    const pathname = new URL(req.url, 'http://localhost').pathname
+    if (pathname === '/api/generate' && req.method === 'POST') {
+      const input = await readBody(req)
+      try {
+        const ideas = await generateWithAI(input)
+        json(res, 200, { source: 'ai', ideas })
+      } catch (error) {
+        console.warn('[VideoForge] AI fallback:', error.message)
+        json(res, 200, { source: 'fallback', ideas: fallbackFor(input) })
+      }
+      return
+    }
+    if (pathname === '/api/health') return json(res, 200, { ok: true })
+    if (!production) return vite.middlewares(req, res, () => serveStatic(req, res))
+    await serveStatic(req, res)
+  } catch (error) {
+    console.error(error)
+    if (!res.headersSent) json(res, 500, { error: 'Unexpected server error' })
+  }
+})
+
+server.listen(port, '0.0.0.0', () => console.log(`VideoForge listening on http://0.0.0.0:${port}`))
