@@ -121,6 +121,35 @@ function youtubeUrl(query) {
   return `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`
 }
 
+const DIRECT_VIDEO_LIBRARY = [
+  { title: 'How to make 3D Games in Godot', channel: 'Brackeys', url: 'https://www.youtube.com/watch?v=ke5KpqcoiIU', why: 'A complete 3D pass covering greyboxing, physics, assets, scene workflows, collision, lighting, and cameras.' },
+  { title: 'How to Use SIGNALS Correctly in Godot 4', channel: 'DevWorm', url: 'https://www.youtube.com/watch?v=Q1w02E4H-as', why: 'A practical signals walkthrough for making scenes and gameplay systems communicate cleanly.' },
+  { title: 'Tilemap Tutorial — Create a 2D RPG in Godot 4', channel: 'Game Development Center', url: 'https://www.youtube.com/watch?v=-kfBkdv8Z2E', why: 'A Godot 4 TileMapLayer workflow with terrain sets, collisions, animation, and depth.' }
+]
+
+const SIMILAR_GAME_LIBRARY = [
+  [
+    { title: 'Outer Wilds', reason: 'Study curiosity-led exploration, environmental clues, and a world that rewards observation.' },
+    { title: 'The Witness', reason: 'Study how one readable rule can grow into a deep puzzle language.' },
+    { title: 'Return of the Obra Dinn', reason: 'Study investigation through small clues and player-made deductions.' }
+  ],
+  [
+    { title: 'Into the Breach', reason: 'Study compact tactical choices, readable information, and small-board clarity.' },
+    { title: 'Mini Metro', reason: 'Study elegant resource routing and a loop that stays understandable as it grows.' },
+    { title: 'Papers, Please', reason: 'Study information-driven decisions and feedback from simple tools.' }
+  ],
+  [
+    { title: 'Factorio', reason: 'Study automation chains, readable production feedback, and satisfying iteration.' },
+    { title: 'Baba Is You', reason: 'Study systems that let players understand and recombine rules.' },
+    { title: 'Opus Magnum', reason: 'Study visual programming, iteration, and shareable solutions.' }
+  ]
+]
+
+function referenceData(index = 0, is3D = false) {
+  const videos = is3D ? [DIRECT_VIDEO_LIBRARY[0], DIRECT_VIDEO_LIBRARY[1], DIRECT_VIDEO_LIBRARY[2]] : [DIRECT_VIDEO_LIBRARY[2], DIRECT_VIDEO_LIBRARY[1], DIRECT_VIDEO_LIBRARY[0]]
+  return { videos, similarGames: SIMILAR_GAME_LIBRARY[index % SIMILAR_GAME_LIBRARY.length] }
+}
+
 function localIdeas(form) {
   const topic = form.topic.trim() || 'your next creative project'
   const topicShort = topic.replace(/[.!?]+$/, '')
@@ -135,6 +164,7 @@ function localIdeas(form) {
     format: form.format,
     duration: form.duration,
     assets: idea.assets.map((group) => group.type === '2D art' && is3D ? { ...group, type: '3D art', items: ['Low-poly environment kit', 'Player character model', 'Three animation-ready props'] } : group.type === 'Godot features' && is3D ? { ...group, items: ['Camera3D + spring arm setup', 'CollisionShape3D physics', 'Resource-driven interaction data'] } : group),
+    ...referenceData(index, is3D),
     research: idea.research.map((item) => ({ ...item, query: `Godot 4 ${topicShort} ${item.query}` }))
   }))
 }
@@ -167,6 +197,8 @@ function AssetGroup({ group }) {
 }
 
 function ProductionBoard({ idea, form, onCopy }) {
+  const videos = idea?.videos || referenceData(0, /3d/i.test(form.format)).videos
+  const similarGames = idea?.similarGames || referenceData(0, /3d/i.test(form.format)).similarGames
   if (!idea) return <aside className="board empty-board"><div className="empty-icon"><Icon name="bookmark" size={23} /></div><span className="eyebrow mono">SELECT AN IDEA</span><h2>Your Godot board is waiting.</h2><p>Choose the strongest game signal from the shelf and this column will turn it into a buildable Godot plan.</p></aside>
   return <aside className="board">
     <div className="board-head"><div><span className="eyebrow mono"><span className="signal-dot" /> SELECTED GODOT SIGNAL</span><h2>{idea.title}</h2></div><button className="button button-ghost board-copy" title="Copy Godot build plan" onClick={() => onCopy(idea)}><Icon name="copy" size={15} /> Copy plan</button></div>
@@ -174,7 +206,7 @@ function ProductionBoard({ idea, form, onCopy }) {
     <div className="board-stats"><div><span className="stat-label mono">FORMAT</span><strong>{form.format}</strong></div><div><span className="stat-label mono">SCOPE</span><strong>{form.duration}</strong></div><div><span className="stat-label mono">PLATFORM</span><strong>{form.platform}</strong></div></div>
     <section className="board-section"><div className="section-title"><span className="section-number">01</span><div><span className="eyebrow mono">BUILD MAP</span><h3>Godot build outline</h3></div></div><div className="scene-list">{idea.scenes.map((scene) => <div className="scene" key={scene.time}><span className="scene-time mono">{scene.time}</span><div><strong>{scene.title}</strong><p>{scene.detail}</p></div></div>)}</div></section>
     <section className="board-section"><div className="section-title"><span className="section-number">02</span><div><span className="eyebrow mono">GODOT KIT</span><h3>Assets + features to build</h3></div></div><div className="asset-list">{idea.assets.map((group) => <AssetGroup key={group.type} group={group} />)}</div></section>
-    <section className="board-section"><div className="section-title"><span className="section-number">03</span><div><span className="eyebrow mono">GODOT RESEARCH SHELF</span><h3>YouTube references</h3></div></div><p className="board-note">Use these as Godot research references. License any external assets before reusing them in a project.</p><div className="research-list">{idea.research.map((item) => <a className="research-card" href={youtubeUrl(item.query)} target="_blank" rel="noreferrer" key={item.title}><div className="research-icon"><Icon name="play" size={13} /></div><div className="research-copy"><strong>{item.title}</strong><span>{item.purpose}</span><small className="mono">YT / {item.query}</small></div><Icon name="external" size={15} /></a>)}</div></section>
+    <section className="board-section"><div className="section-title"><span className="section-number">03</span><div><span className="eyebrow mono">GODOT VIDEO SHELF</span><h3>Watch these first</h3></div></div><p className="board-note">These are direct Godot tutorial videos, not search results. Open one to learn the exact feature behind this concept.</p><div className="research-list">{videos.map((video) => <a className="research-card video-card" href={video.url} target="_blank" rel="noreferrer" key={video.url}><div className="research-icon"><Icon name="play" size={13} /></div><div className="research-copy"><strong>{video.title}</strong><span>{video.why}</span><small className="mono">{video.channel} / WATCH VIDEO</small></div><Icon name="external" size={15} /></a>)}</div><div className="section-title similar-title"><span className="section-number">04</span><div><span className="eyebrow mono">INSPIRATION CHECK</span><h3>Similar games to study</h3></div></div><p className="board-note">Borrow patterns, not content. Use these references to understand what makes the loop readable and memorable.</p><div className="similar-list">{similarGames.map((game) => <div className="similar-card" key={game.title}><strong>{game.title}</strong><span>{game.reason}</span></div>)}</div><div className="section-title similar-title"><span className="section-number">05</span><div><span className="eyebrow mono">SEARCH BACKUP</span><h3>More Godot references</h3></div></div><div className="research-list">{idea.research.map((item) => <a className="research-card" href={youtubeUrl(item.query)} target="_blank" rel="noreferrer" key={item.title}><div className="research-icon"><Icon name="play" size={13} /></div><div className="research-copy"><strong>{item.title}</strong><span>{item.purpose}</span><small className="mono">YT SEARCH / {item.query}</small></div><Icon name="external" size={15} /></a>)}</div></section>
     <div className="next-step"><span className="next-icon"><Icon name="arrow" size={16} /></span><div><span className="eyebrow mono">NEXT MOVE</span><strong>Build the core loop before polishing the menu.</strong></div></div>
   </aside>
 }

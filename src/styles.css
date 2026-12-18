@@ -158,6 +158,12 @@ footer .mono { font-size: 8px; }
 .research-list { display: grid; gap: 8px; }
 .research-card { display: flex; align-items: flex-start; gap: 9px; padding: 10px 9px; border: 1px solid var(--line); background: rgba(255,255,255,.018); text-decoration: none; transition: border-color .18s, background .18s; }
 .research-card:hover { border-color: rgba(200,243,90,.35); background: rgba(200,243,90,.04); }
+.video-card { border-color: rgba(200,243,90,.22); background: linear-gradient(135deg, rgba(200,243,90,.06), rgba(255,255,255,.018)); }
+.similar-title { margin-top: 24px; }
+.similar-list { display: grid; gap: 8px; padding-top: 12px; }
+.similar-card { display: grid; gap: 4px; padding: 10px 9px; border-left: 2px solid var(--lilac); background: rgba(191,173,255,.045); }
+.similar-card strong { font-size: 10px; color: #e6ddff; }
+.similar-card span { color: var(--muted); font-size: 9px; line-height: 1.4; }
 .research-icon { width: 24px; height: 24px; display: grid; place-items: center; color: #f8f8f8; background: #e91d25; border-radius: 5px; flex: 0 0 auto; }
 .research-copy { min-width: 0; display: grid; gap: 4px; flex: 1; }
 .research-copy strong { font-size: 10px; font-weight: 600; }

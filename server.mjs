@@ -85,6 +85,30 @@ const fallbackIdeas = [
     ]
   }
 ]
+
+const directVideos = [
+  { title: 'How to make 3D Games in Godot', channel: 'Brackeys', url: 'https://www.youtube.com/watch?v=ke5KpqcoiIU', why: 'Greyboxing, physics, assets, scene workflows, collision, lighting, and cameras.' },
+  { title: 'How to Use SIGNALS Correctly in Godot 4', channel: 'DevWorm', url: 'https://www.youtube.com/watch?v=Q1w02E4H-as', why: 'Practical scene communication and custom signal patterns.' },
+  { title: 'Tilemap Tutorial — Create a 2D RPG in Godot 4', channel: 'Game Development Center', url: 'https://www.youtube.com/watch?v=-kfBkdv8Z2E', why: 'TileMapLayer, terrain sets, collisions, animation, and depth.' }
+]
+const similarGames = [
+  [
+    { title: 'Outer Wilds', reason: 'Curiosity-led exploration and environmental clues.' },
+    { title: 'The Witness', reason: 'A readable rule growing into a deep puzzle language.' },
+    { title: 'Return of the Obra Dinn', reason: 'Investigation through small clues and deductions.' }
+  ],
+  [
+    { title: 'Into the Breach', reason: 'Compact tactical choices and readable information.' },
+    { title: 'Mini Metro', reason: 'Elegant resource routing with escalating clarity.' },
+    { title: 'Papers, Please', reason: 'Information-driven decisions from simple tools.' }
+  ],
+  [
+    { title: 'Factorio', reason: 'Automation chains and satisfying iteration.' },
+    { title: 'Baba Is You', reason: 'Systems that let players recombine rules.' },
+    { title: 'Opus Magnum', reason: 'Visual programming and shareable solutions.' }
+  ]
+]
+
 function fallbackFor(input = {}) {
   const topic = String(input.topic || 'your next creative project').trim().replace(/[.!?]+$/, '')
   const firstWords = topic.split(/\s+/).slice(0, 4).join(' ')
@@ -98,6 +122,8 @@ function fallbackFor(input = {}) {
     angle: index === 1 ? `Make ${topic.toLowerCase()} the core loop, then keep the first playable version intentionally small.` : idea.angle,
     duration: input.duration || idea.duration,
     format: input.format || idea.format,
+    videos: directVideos,
+    similarGames: similarGames[index % similarGames.length],
     assets: idea.assets.map((group) => group.type === '2D art' && is3D ? { ...group, type: '3D art', items: ['Low-poly environment kit', 'Player character model', 'Three animation-ready props'] } : group.type === 'Godot features' && is3D ? { ...group, items: ['Camera3D + spring arm setup', 'CollisionShape3D physics', 'Resource-driven interaction data'] } : group),
     research: idea.research.map((item) => ({ ...item, query: `Godot 4 ${topic} ${item.query}` }))
   }))
@@ -119,6 +145,8 @@ function sanitizeIdeas(value, input) {
     const assets = Array.isArray(idea.assets) ? idea.assets : base.assets
     const scenes = Array.isArray(idea.scenes) ? idea.scenes : base.scenes
     const research = Array.isArray(idea.research) ? idea.research : base.research
+    const videos = Array.isArray(idea.videos) ? idea.videos : base.videos
+    const games = Array.isArray(idea.similarGames) ? idea.similarGames : base.similarGames
     return {
       ...base,
       id: `ai-${Date.now()}-${index}`,
@@ -128,6 +156,8 @@ function sanitizeIdeas(value, input) {
       angle: String(idea.angle || base.angle).slice(0, 180),
       score: String(idea.score || base.score).slice(0, 30),
       why: String(idea.why || base.why).slice(0, 120),
+      videos: videos.slice(0, 4).map((video, i) => ({ title: String(video.title || base.videos[i % base.videos.length].title).slice(0, 100), channel: String(video.channel || base.videos[i % base.videos.length].channel).slice(0, 80), url: String(video.url || base.videos[i % base.videos.length].url).slice(0, 240), why: String(video.why || base.videos[i % base.videos.length].why).slice(0, 180) })),
+      similarGames: games.slice(0, 4).map((game, i) => ({ title: String(game.title || base.similarGames[i % base.similarGames.length].title).slice(0, 80), reason: String(game.reason || base.similarGames[i % base.similarGames.length].reason).slice(0, 180) })),
       scenes: scenes.slice(0, 6).map((scene, i) => ({ time: String(scene.time || base.scenes[i % base.scenes.length].time), title: String(scene.title || 'Beat'), detail: String(scene.detail || '').slice(0, 180) })),
       assets: assets.slice(0, 6).map((group, i) => ({ type: String(group.type || base.assets[i % base.assets.length].type), color: String(group.color || base.assets[i % base.assets.length].color), items: Array.isArray(group.items) ? group.items.slice(0, 5).map((item) => String(item).slice(0, 100)) : base.assets[i % base.assets.length].items })),
       research: research.slice(0, 4).map((item, i) => ({ title: String(item.title || base.research[i % base.research.length].title).slice(0, 90), query: String(item.query || base.research[i % base.research.length].query).slice(0, 180), purpose: String(item.purpose || base.research[i % base.research.length].purpose).slice(0, 180) }))
@@ -139,7 +169,7 @@ async function generateWithAI(input) {
   const apiUrl = process.env.BUILT_IN_FORGE_API_URL || process.env.MANUS_API_URL
   const apiKey = process.env.BUILT_IN_FORGE_API_KEY || process.env.MANUS_API_KEY
   if (!apiUrl || !apiKey) throw new Error('Managed AI credentials are not available')
-  const prompt = `You are a sharp Godot 4 game designer and technical producer. Support both 2D and 3D prototypes. Create exactly 3 clearly different, buildable Godot game concepts from this brief. Return only valid JSON, with this shape: {"ideas":[{"title":"string","hook":"string","summary":"string","angle":"string","score":"short label","why":"string","scenes":[{"time":"00:00","title":"string","detail":"string"}],"assets":[{"type":"Godot scenes|2D art|3D art|Godot features|Audio|UI + polish","color":"green|blue|lilac|orange|pink","items":["string"]}],"research":[{"title":"string","query":"YouTube search query","purpose":"string"}]}]}. Include 5 concise gameplay/implementation beats, 5 asset groups. For 3D briefs, use 3D art and Godot 3D features such as Camera3D, CharacterBody3D, CollisionShape3D, WorldEnvironment, Resources, and signals; for 2D briefs use matching 2D nodes and workflows, and 3 Godot-specific research items. Recommend Godot 4 nodes, scenes, scripts, Resources, signals, and practical prototype features. Research queries should point to Godot development videos, not generic video-production results. Any external assets must be licensed before reuse. Return no markdown fences and no trailing commas. Be specific and useful, not generic. Brief: ${JSON.stringify(input)}`
+  const prompt = `You are a sharp Godot 4 game designer and technical producer. Support both 2D and 3D prototypes. Create exactly 3 clearly different, buildable Godot game concepts from this brief. Return only valid JSON, with this shape: {"ideas":[{"title":"string","hook":"string","summary":"string","angle":"string","score":"short label","why":"string","scenes":[{"time":"00:00","title":"string","detail":"string"}],"assets":[{"type":"Godot scenes|2D art|3D art|Godot features|Audio|UI + polish","color":"green|blue|lilac|orange|pink","items":["string"]}],"research":[{"title":"string","query":"YouTube search query","purpose":"string"}],"videos":[{"title":"string","channel":"string","url":"https://www.youtube.com/watch?v=...","why":"string"}],"similarGames":[{"title":"string","reason":"string"}]}]}. Include 5 concise gameplay/implementation beats, 5 asset groups. For 3D briefs, use 3D art and Godot 3D features such as Camera3D, CharacterBody3D, CollisionShape3D, WorldEnvironment, Resources, and signals; for 2D briefs use matching 2D nodes and workflows, and 3 Godot-specific research items. Recommend Godot 4 nodes, scenes, scripts, Resources, signals, and practical prototype features. Research queries should point to Godot development videos, not generic video-production results. Any external assets must be licensed before reuse. Return no markdown fences and no trailing commas. Be specific and useful, not generic. Brief: ${JSON.stringify(input)}`
   const endpoint = `${apiUrl.replace(/\/$/, '')}/v1/chat/completions`
   const request = async (body) => {
     const controller = new AbortController()
