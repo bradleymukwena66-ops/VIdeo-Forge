@@ -28,6 +28,8 @@ For the selected idea, show:
 - Asset checklist covering Godot scenes, sprites, tilesets, UI, audio, particles, shaders, and scripts.
 - For 3D concepts, the asset checklist must include 3D art and Godot 3D implementation features such as Camera3D, CharacterBody3D, CollisionShape3D, and WorldEnvironment.
 - Godot YouTube research references and relevant search queries.
+- At least three clickable direct Godot tutorial videos with title, channel, and why each is useful; search-result links may remain as backup only.
+- At least three similar existing games with a short note explaining which design pattern is worth studying.
 - A practical next step for the Godot build.
 
 ## AI behavior
@@ -43,3 +45,4 @@ Provide Godot-specific research links and queries rather than generic game-devel
 - The app should be usable even without a successful AI call. All fallback concepts must remain Godot-specific.
 - AI requests must have a bounded timeout so the deterministic fallback appears promptly when the managed service is slow or unavailable.
 - Keep UI fast and avoid heavy media downloads.
+- Do not embed or download video media; use lightweight external YouTube links that open in a new tab.
