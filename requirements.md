@@ -56,3 +56,12 @@ Provide Godot-specific research links and queries rather than generic game-devel
 - Persist payment events and entitlements in the managed database so access does not depend only on browser storage.
 - Keep a free tier available; free users may see a clearly labeled, non-intrusive sponsor/ad slot while paid Forge Pro users are ad-free.
 - Do not claim that live ads are active until an approved ad-network publisher account and ID are configured.
+
+## Owner customization
+- Provide a visible Customize control for the owner without requiring a login in the first release.
+- Allow the owner to choose a safe interface font, accent color, background color, panel color, text color, corner style, and content density.
+- Save customization settings separately in browser `localStorage` under `videoforge-ui-settings` so visual preferences never overwrite generated sessions.
+- Provide reset-to-default and explicit Save and apply behavior with a visible confirmation notice.
+- Let the owner choose the free-tier sponsor placeholder location: monetization panel, after the creative brief, below the idea shelf, production board, footer, or hidden.
+- The placement editor controls only the free-tier placeholder; Forge Pro must remain ad-free at every placement.
+- Show an in-product ad setup guide explaining publisher approval, publisher/ad-unit IDs, consent, clear labeling, test mode, and the need to replace the placeholder with an approved network component before claiming live ads.
