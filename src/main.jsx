@@ -10,6 +10,11 @@ const DEFAULT_FORM = {
   duration: '1–2 week build'
 }
 
+const PAYMENT_PLANS = [
+  { key: 'prototype_pack', name: 'Prototype Launch Pack', price: '$4.99', cadence: 'one time', summary: 'A focused boost for your next Godot prototype.', bullets: ['25 premium generations', '3D Godot planning', 'Export-ready build plans'] },
+  { key: 'forge_pro', name: 'Forge Pro', price: '$7.99', cadence: 'per month', summary: 'A deeper planning desk for consistent development.', bullets: ['100 generations monthly', 'Live YouTube research', 'Saved history + ad-free studio'] }
+]
+
 const FALLBACK_IDEAS = [
   {
     id: 'godot-01', title: 'Lighthouse Keeper',
@@ -121,6 +126,18 @@ function youtubeUrl(query) {
   return `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`
 }
 
+function getCustomerId() {
+  try {
+    const saved = localStorage.getItem('videoforge-customer-id')
+    if (saved) return saved
+    const created = globalThis.crypto?.randomUUID?.() || `vf-${Date.now()}-${Math.random().toString(36).slice(2)}`
+    localStorage.setItem('videoforge-customer-id', created)
+    return created
+  } catch {
+    return `vf-session-${Date.now()}`
+  }
+}
+
 const DIRECT_VIDEO_LIBRARY = [
   { title: 'How to make 3D Games in Godot', channel: 'Brackeys', url: 'https://www.youtube.com/watch?v=ke5KpqcoiIU', why: 'A complete 3D pass covering greyboxing, physics, assets, scene workflows, collision, lighting, and cameras.', source: 'curated' },
   { title: 'How to Use SIGNALS Correctly in Godot 4', channel: 'DevWorm', url: 'https://www.youtube.com/watch?v=Q1w02E4H-as', why: 'A practical signals walkthrough for making scenes and gameplay systems communicate cleanly.', source: 'curated' },
@@ -211,6 +228,19 @@ function ProductionBoard({ idea, form, onCopy }) {
   </aside>
 }
 
+function MonetizationPanel({ plans, onCheckout, checkoutBusy }) {
+  const forgePro = plans.includes('forge_pro')
+  return <section className="monetization-panel">
+    <div className="monetization-head"><div><span className="eyebrow mono">STUDIO ACCESS</span><h2>Keep building, your way.</h2></div><span className="payment-badge mono">STRIPE TEST MODE</span></div>
+    <p className="monetization-copy">Free planning stays available with a small sponsor space. Paid plans fund the tools and remove the limits that matter during development.</p>
+    <div className="plan-grid">{PAYMENT_PLANS.map((plan) => {
+      const active = plans.includes(plan.key)
+      return <article className={`plan-card ${active ? 'plan-active' : ''}`} key={plan.key}><div className="plan-top"><span className="plan-name">{plan.name}</span>{active && <span className="tag tag-green">Active</span>}</div><div className="plan-price">{plan.price}<small>{plan.cadence}</small></div><p>{plan.summary}</p><ul>{plan.bullets.map((bullet) => <li key={bullet}><span className="check-box"><Icon name="check" size={11} /></span>{bullet}</li>)}</ul><button className={active ? 'button button-selected plan-button' : 'button button-primary plan-button'} disabled={active || checkoutBusy} onClick={() => onCheckout(plan.key)}>{active ? 'Unlocked' : checkoutBusy ? 'Opening checkout…' : 'Choose plan'}{!active && <Icon name="arrow" size={14} />}</button></article>
+    })}</div>
+    {!forgePro && <div className="ad-slot" aria-label="Free tier sponsor space"><span className="eyebrow mono">FREE STUDIO / SPONSOR SPACE</span><strong>Free users can keep generating.</strong><span>Actual network ads can be connected after an ad publisher account is supplied. This space stays non-intrusive.</span></div>}
+  </section>
+}
+
 export default function App() {
   const stored = getStoredSession()
   const [form, setForm] = useState(stored?.form || DEFAULT_FORM)
@@ -219,11 +249,21 @@ export default function App() {
   const [generating, setGenerating] = useState(false)
   const [notice, setNotice] = useState(stored ? 'Restored your last studio session.' : 'Ready when you are. Tune the brief, then generate.')
   const [mobileOpen, setMobileOpen] = useState(false)
+  const [customerId] = useState(getCustomerId)
+  const [entitlementPlans, setEntitlementPlans] = useState([])
+  const [checkoutBusy, setCheckoutBusy] = useState(false)
   const selectedIdea = useMemo(() => ideas.find((idea) => idea.id === selectedId) || ideas[0], [ideas, selectedId])
 
   useEffect(() => {
     localStorage.setItem('videoforge-session', JSON.stringify({ version: 2, form, ideas, selectedId }))
   }, [form, ideas, selectedId])
+
+  useEffect(() => {
+    fetch(`/api/entitlements?customerId=${encodeURIComponent(customerId)}`).then((response) => response.ok ? response.json() : { plans: [] }).then((data) => setEntitlementPlans((data.plans || []).map((plan) => plan.plan_key))).catch(() => {})
+    const checkout = new URLSearchParams(window.location.search).get('checkout')
+    if (checkout === 'success') setNotice('Checkout returned successfully. Your entitlement will appear after Stripe confirms the payment.')
+    if (checkout === 'cancelled') setNotice('Checkout cancelled. Your free studio remains available.')
+  }, [customerId])
 
   const update = (key, value) => setForm((current) => ({ ...current, [key]: value }))
   const applyPreset = (preset) => {
@@ -243,6 +283,25 @@ export default function App() {
     localStorage.removeItem('videoforge-session')
     setNotice('Starter brief restored and local session cleared.')
     jumpToBrief()
+  }
+
+  async function startCheckout(planKey) {
+    if (checkoutBusy) return
+    const checkoutWindow = window.open('about:blank', '_blank', 'noopener,noreferrer')
+    setCheckoutBusy(true)
+    setNotice('Opening secure Stripe checkout in a new tab…')
+    try {
+      const response = await fetch('/api/checkout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ plan: planKey, customerId }) })
+      const data = await response.json()
+      if (!response.ok || !data.url) throw new Error(data.error || 'Checkout unavailable')
+      if (checkoutWindow) checkoutWindow.location.href = data.url
+      else window.location.href = data.url
+    } catch (error) {
+      checkoutWindow?.close()
+      setNotice(error.message || 'Checkout is unavailable right now. Free studio access is still active.')
+    } finally {
+      setCheckoutBusy(false)
+    }
   }
 
   async function generateIdeas() {
@@ -287,6 +346,7 @@ export default function App() {
     </aside>
     <main className="main-content">
       <div className="topbar"><div><span className="eyebrow mono">IDEA STUDIO / 001</span><h1>Turn a loose thought into a <em>buildable</em> plan.</h1></div><div className="topbar-right"><span className="connection"><span className="signal-dot" /> Godot-aware AI connected</span><button className="button button-ghost refresh-button" onClick={resetStudio}><Icon name="refresh" size={15} /> Reset</button></div></div>
+      <MonetizationPanel plans={entitlementPlans} onCheckout={startCheckout} checkoutBusy={checkoutBusy} />
       <section className="brief-panel"><div className="panel-heading"><div><span className="eyebrow mono">01 / CREATIVE BRIEF</span><h2>Set the signal</h2></div><div className="panel-tools"><span className="engine-lock"><span className="signal-dot" /> GODOT 4 ONLY</span><span className="panel-note">{form.topic.length}/120</span></div></div><div className="brief-grid"><Field label="Game premise"><textarea maxLength="120" value={form.topic} onChange={(event) => update('topic', event.target.value)} placeholder="What game do you want to build?" /></Field><Field label="Player audience"><input value={form.audience} onChange={(event) => update('audience', event.target.value)} placeholder="Who should care?" /></Field><Field label="Target platform"><select value={form.platform} onChange={(event) => update('platform', event.target.value)}><option>PC + Web</option><option>PC only</option><option>Android</option><option>Web export</option><option>Desktop + mobile</option></select></Field><Field label="Tone"><select value={form.tone} onChange={(event) => update('tone', event.target.value)}><option>Smart + practical</option><option>Warm + personal</option><option>Bold + contrarian</option><option>Playful + fast</option><option>Cinematic + reflective</option></select></Field><Field label="Game genre / scope"><select value={form.format} onChange={(event) => update('format', event.target.value)}><option>2D puzzle prototype</option><option>3D exploration prototype</option><option>3D action prototype</option><option>3D puzzle prototype</option><option>Top-down action prototype</option><option>Platformer vertical slice</option><option>Cozy management prototype</option><option>UI-heavy strategy prototype</option></select></Field><Field label="Prototype size"><select value={form.duration} onChange={(event) => update('duration', event.target.value)}><option>Weekend prototype</option><option>1–2 week build</option><option>1 month vertical slice</option><option>Small polished demo</option></select></Field></div><div className="preset-row"><span className="preset-label mono">QUICK START</span><button className="preset" onClick={() => applyPreset({ topic: 'A cozy 2D puzzle game about restoring a lighthouse', audience: 'Players who like cozy puzzle games', format: '2D puzzle prototype' })}>Cozy puzzle</button><button className="preset" onClick={() => applyPreset({ topic: 'A fast top-down game where every dash changes the arena', audience: 'Players who like short action runs', format: 'Top-down action prototype' })}>Action loop</button><button className="preset" onClick={() => applyPreset({ topic: 'A tiny robot garden that players program with three commands', audience: 'Players who enjoy creative problem solving', format: 'Cozy management prototype' })}>System toy</button></div><div className="brief-actions"><span className="helper-text"><span className="signal-dot" /> AI will return 3 distinct game directions, not three versions of the same idea.</span><button className="button button-primary" onClick={generateIdeas} disabled={generating}>{generating ? <><span className="spinner" /> Forging ideas…</> : <><Icon name="spark" size={16} /> Generate ideas <Icon name="arrow" size={16} /></>}</button></div></section>
       <section className="ideas-section"><div className="section-header"><div><span className="eyebrow mono">02 / IDEA SHELF</span><h2>Pick the strongest game signal <span className="count-badge">{ideas.length}</span></h2></div><span className="section-caption">Compare by hook, core loop, and how realistic it is to build in Godot.</span></div><div className="idea-grid">{ideas.map((idea, index) => <IdeaCard key={idea.id} idea={idea} index={index} selected={idea.id === selectedId} onSelect={setSelectedId} />)}</div></section>
       <div className="notice"><span className="notice-mark"><Icon name="spark" size={14} /></span><span>{notice}</span></div>
