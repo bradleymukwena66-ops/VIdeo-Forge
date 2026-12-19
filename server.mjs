@@ -245,9 +245,10 @@ async function createCheckoutSession(req, input = {}) {
   const customerKey = String(input.customerId || '').trim().slice(0, 191)
   if (!customerKey) throw new Error('A browser customer ID is required')
   const metadata = { plan_key: product.key, customer_key: customerKey }
+  const useTestCatalogPrice = String(process.env.STRIPE_SECRET_KEY || '').startsWith('sk_test_') && product.testPriceId
   const params = {
     mode: product.mode,
-    line_items: [{ price_data: { currency: product.currency, product_data: { name: product.name, description: product.description }, unit_amount: product.unitAmount, ...(product.cadence ? { recurring: { interval: product.cadence } } : {}) }, quantity: 1 }],
+    line_items: [useTestCatalogPrice ? { price: product.testPriceId, quantity: 1 } : { price_data: { currency: product.currency, product_data: { name: product.name, description: product.description }, unit_amount: product.unitAmount, ...(product.cadence ? { recurring: { interval: product.cadence } } : {}) }, quantity: 1 }],
     allow_promotion_codes: true,
     client_reference_id: customerKey,
     metadata,

@@ -27,7 +27,7 @@ The app listens on port 3000. `pnpm build` creates the production client, and th
 
 ## Payments and ads
 
-Payment routes are server-side: `POST /api/checkout` creates Stripe Checkout sessions, `GET /api/entitlements` reads stored access, and `POST /api/stripe/webhook` verifies Stripe signatures before persisting payment events and entitlements in the managed MySQL-compatible database. The first release uses a browser-generated customer key instead of login, so cross-device account access should be added before treating this as a full account system.
+Payment routes are server-side: `POST /api/checkout` creates Stripe Checkout sessions, `GET /api/entitlements` reads stored access, and `POST /api/stripe/webhook` verifies Stripe signatures before persisting payment events and entitlements in the managed MySQL-compatible database. The sandbox now uses reusable Stripe catalog Prices for both offers: Prototype Launch Pack (`$4.99` one-time) and Forge Pro (`$7.99` monthly). Live mode intentionally falls back to inline `price_data` until live-mode catalog Prices are created and configured. The first release uses a browser-generated customer key instead of login, so cross-device account access should be added before treating this as a full account system.
 
 Stripe remains in test mode until the integration is claimed and production keys/webhook configuration are supplied. Use Stripe's test card `4242 4242 4242 4242` for sandbox verification. Live ads are not active until an approved ad-network publisher account and publisher ID are configured; the free-tier sponsor slot is already present and intentionally non-intrusive.
 
