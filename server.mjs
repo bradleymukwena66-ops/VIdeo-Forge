@@ -87,9 +87,9 @@ const fallbackIdeas = [
 ]
 
 const directVideos = [
-  { title: 'How to make 3D Games in Godot', channel: 'Brackeys', url: 'https://www.youtube.com/watch?v=ke5KpqcoiIU', why: 'Greyboxing, physics, assets, scene workflows, collision, lighting, and cameras.' },
-  { title: 'How to Use SIGNALS Correctly in Godot 4', channel: 'DevWorm', url: 'https://www.youtube.com/watch?v=Q1w02E4H-as', why: 'Practical scene communication and custom signal patterns.' },
-  { title: 'Tilemap Tutorial — Create a 2D RPG in Godot 4', channel: 'Game Development Center', url: 'https://www.youtube.com/watch?v=-kfBkdv8Z2E', why: 'TileMapLayer, terrain sets, collisions, animation, and depth.' }
+  { title: 'How to make 3D Games in Godot', channel: 'Brackeys', url: 'https://www.youtube.com/watch?v=ke5KpqcoiIU', why: 'Greyboxing, physics, assets, scene workflows, collision, lighting, and cameras.', source: 'curated' },
+  { title: 'How to Use SIGNALS Correctly in Godot 4', channel: 'DevWorm', url: 'https://www.youtube.com/watch?v=Q1w02E4H-as', why: 'Practical scene communication and custom signal patterns.', source: 'curated' },
+  { title: 'Tilemap Tutorial — Create a 2D RPG in Godot 4', channel: 'Game Development Center', url: 'https://www.youtube.com/watch?v=-kfBkdv8Z2E', why: 'TileMapLayer, terrain sets, collisions, animation, and depth.', source: 'curated' }
 ]
 const similarGames = [
   [
@@ -108,6 +108,33 @@ const similarGames = [
     { title: 'Opus Magnum', reason: 'Visual programming and shareable solutions.' }
   ]
 ]
+
+async function fetchYoutubeVideos(input = {}) {
+  const apiKey = process.env.YOUTUBE_API_KEY
+  if (!apiKey) return null
+  const query = `Godot 4 ${String(input.format || 'game development')} ${String(input.topic || '').slice(0, 90)} tutorial`.trim().slice(0, 180)
+  const params = new URLSearchParams({ key: apiKey, part: 'snippet', q: query, type: 'video', maxResults: '3', order: 'relevance', relevanceLanguage: 'en', safeSearch: 'strict', videoDuration: 'medium' })
+  const controller = new AbortController()
+  const timeout = setTimeout(() => controller.abort(), 5000)
+  try {
+    const response = await fetch(`https://www.googleapis.com/youtube/v3/search?${params}`, { signal: controller.signal })
+    const data = await response.json()
+    if (!response.ok || data?.error) throw new Error(data?.error?.message || `YouTube request failed (${response.status})`)
+    const videos = (Array.isArray(data.items) ? data.items : []).filter((item) => item?.id?.videoId && item?.snippet).slice(0, 3).map((item) => ({
+      title: item.snippet.title,
+      channel: item.snippet.channelTitle,
+      url: `https://www.youtube.com/watch?v=${item.id.videoId}`,
+      why: `Live YouTube match for this Godot brief: ${item.snippet.description || 'Review the tutorial for implementation patterns.'}`,
+      source: 'youtube-api'
+    }))
+    return videos.length ? videos : null
+  } catch (error) {
+    console.warn('[VideoForge] YouTube fallback:', error.message)
+    return null
+  } finally {
+    clearTimeout(timeout)
+  }
+}
 
 function fallbackFor(input = {}) {
   const topic = String(input.topic || 'your next creative project').trim().replace(/[.!?]+$/, '')
@@ -145,8 +172,8 @@ function sanitizeIdeas(value, input) {
     const assets = Array.isArray(idea.assets) ? idea.assets : base.assets
     const scenes = Array.isArray(idea.scenes) ? idea.scenes : base.scenes
     const research = Array.isArray(idea.research) ? idea.research : base.research
-    const videos = Array.isArray(idea.videos) ? idea.videos : base.videos
-    const games = Array.isArray(idea.similarGames) ? idea.similarGames : base.similarGames
+    const videos = Array.isArray(idea.videos) && idea.videos.length ? idea.videos : base.videos
+    const games = Array.isArray(idea.similarGames) && idea.similarGames.length ? idea.similarGames : base.similarGames
     return {
       ...base,
       id: `ai-${Date.now()}-${index}`,
@@ -156,7 +183,7 @@ function sanitizeIdeas(value, input) {
       angle: String(idea.angle || base.angle).slice(0, 180),
       score: String(idea.score || base.score).slice(0, 30),
       why: String(idea.why || base.why).slice(0, 120),
-      videos: videos.slice(0, 4).map((video, i) => ({ title: String(video.title || base.videos[i % base.videos.length].title).slice(0, 100), channel: String(video.channel || base.videos[i % base.videos.length].channel).slice(0, 80), url: String(video.url || base.videos[i % base.videos.length].url).slice(0, 240), why: String(video.why || base.videos[i % base.videos.length].why).slice(0, 180) })),
+      videos: videos.slice(0, 4).map((video, i) => ({ title: String(video.title || base.videos[i % base.videos.length].title).slice(0, 100), channel: String(video.channel || base.videos[i % base.videos.length].channel).slice(0, 80), url: String(video.url || base.videos[i % base.videos.length].url).slice(0, 240), why: String(video.why || base.videos[i % base.videos.length].why).slice(0, 180), source: video.source === 'youtube-api' ? 'youtube-api' : 'curated' })),
       similarGames: games.slice(0, 4).map((game, i) => ({ title: String(game.title || base.similarGames[i % base.similarGames.length].title).slice(0, 80), reason: String(game.reason || base.similarGames[i % base.similarGames.length].reason).slice(0, 180) })),
       scenes: scenes.slice(0, 6).map((scene, i) => ({ time: String(scene.time || base.scenes[i % base.scenes.length].time), title: String(scene.title || 'Beat'), detail: String(scene.detail || '').slice(0, 180) })),
       assets: assets.slice(0, 6).map((group, i) => ({ type: String(group.type || base.assets[i % base.assets.length].type), color: String(group.color || base.assets[i % base.assets.length].color), items: Array.isArray(group.items) ? group.items.slice(0, 5).map((item) => String(item).slice(0, 100)) : base.assets[i % base.assets.length].items })),
@@ -187,6 +214,11 @@ async function generateWithAI(input) {
   return sanitizeIdeas(contentFromCompletion(await request(payload)), input)
 }
 
+async function addLiveVideos(ideas, input) {
+  const liveVideos = await fetchYoutubeVideos(input)
+  return liveVideos ? ideas.map((idea) => ({ ...idea, videos: liveVideos })) : ideas
+}
+
 async function readBody(req) {
   let body = ''
   for await (const chunk of req) body += chunk
@@ -209,7 +241,8 @@ async function serveStatic(req, res) {
   try {
     const info = await stat(safe)
     if (info.isFile()) {
-      const body = await readFile(safe)
+      let body = await readFile(safe)
+      if (!production && relative === 'index.html') body = Buffer.from(body.toString().replace(/\s*<script type="module" src="\/\@vite\/client"><\/script>\s*/g, '\n'))
       res.writeHead(200, { 'Content-Type': mime[extname(safe)] || 'application/octet-stream' })
       res.end(body)
       return
@@ -225,22 +258,23 @@ async function serveStatic(req, res) {
   }
 }
 
-const vite = production ? null : await createViteServer({ server: { middlewareMode: true }, appType: 'spa' })
+const vite = production ? null : await createViteServer({ server: { middlewareMode: true, hmr: false }, appType: 'spa' })
 const server = createServer(async (req, res) => {
   try {
     const pathname = new URL(req.url, 'http://localhost').pathname
     if (pathname === '/api/generate' && req.method === 'POST') {
       const input = await readBody(req)
       try {
-        const ideas = await generateWithAI(input)
+        const ideas = await addLiveVideos(await generateWithAI(input), input)
         json(res, 200, { source: 'ai', ideas })
       } catch (error) {
         console.warn('[VideoForge] AI fallback:', error.message)
-        json(res, 200, { source: 'fallback', ideas: fallbackFor(input) })
+        json(res, 200, { source: 'fallback', ideas: await addLiveVideos(fallbackFor(input), input) })
       }
       return
     }
     if (pathname === '/api/health') return json(res, 200, { ok: true })
+    if (!production && (pathname === '/' || pathname === '/index.html')) return serveStatic(req, res)
     if (!production) return vite.middlewares(req, res, () => serveStatic(req, res))
     await serveStatic(req, res)
   } catch (error) {

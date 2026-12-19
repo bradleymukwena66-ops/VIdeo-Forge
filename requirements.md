@@ -30,6 +30,7 @@ For the selected idea, show:
 - Godot YouTube research references and relevant search queries.
 - At least three clickable direct Godot tutorial videos with title, channel, and why each is useful; search-result links may remain as backup only.
 - At least three similar existing games with a short note explaining which design pattern is worth studying.
+- When configured, an optional server-side YouTube Data API search should return up to three live Godot tutorial matches for the selected brief and label them as live sources.
 - A practical next step for the Godot build.
 
 ## AI behavior
@@ -46,3 +47,4 @@ Provide Godot-specific research links and queries rather than generic game-devel
 - AI requests must have a bounded timeout so the deterministic fallback appears promptly when the managed service is slow or unavailable.
 - Keep UI fast and avoid heavy media downloads.
 - Do not embed or download video media; use lightweight external YouTube links that open in a new tab.
+- The YouTube API key must stay server-side; if it is missing, invalid, out of quota, or unavailable, keep the curated direct-video shelf working without blocking idea generation.
