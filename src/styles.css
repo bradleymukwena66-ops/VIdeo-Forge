@@ -230,3 +230,30 @@ footer .mono { font-size: 8px; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }
+
+
+.monetization-panel { border: 1px solid rgba(200,243,90,.18); background: linear-gradient(145deg, rgba(31,43,40,.72), rgba(13,19,28,.92)); padding: 17px 18px 16px; margin-bottom: 22px; }
+.monetization-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.monetization-head h2 { margin-top: 6px; }
+.payment-badge { color: var(--chartreuse); font-size: 8px; letter-spacing: .1em; padding: 5px 7px; border: 1px solid rgba(200,243,90,.22); background: rgba(200,243,90,.06); }
+.monetization-copy { color: var(--muted); font-size: 10px; line-height: 1.5; margin-top: 9px; max-width: 680px; }
+.plan-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 14px; }
+.plan-card { border: 1px solid var(--line); background: rgba(5,10,15,.36); padding: 13px 12px 11px; min-width: 0; }
+.plan-card.plan-active { border-color: rgba(200,243,90,.58); background: rgba(200,243,90,.06); }
+.plan-top { display: flex; align-items: center; justify-content: space-between; gap: 7px; }
+.plan-name { color: #e7eee9; font-size: 11px; font-weight: 650; }
+.plan-price { color: var(--chartreuse); font: 600 21px var(--mono); margin-top: 11px; }
+.plan-price small { color: var(--muted-2); font: 9px var(--mono); margin-left: 5px; }
+.plan-card p { color: var(--muted); font-size: 9px; line-height: 1.45; margin-top: 6px; min-height: 27px; }
+.plan-card ul { list-style: none; display: grid; gap: 6px; padding: 0; margin: 11px 0 13px; }
+.plan-card li { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 9px; }
+.plan-card .check-box { width: 13px; height: 13px; color: var(--chartreuse); flex: 0 0 auto; }
+.plan-button { width: 100%; padding: 8px 9px; font-size: 9px; }
+.ad-slot { display: grid; gap: 5px; border: 1px dashed rgba(119,168,255,.28); background: rgba(119,168,255,.045); padding: 10px 11px; margin-top: 10px; }
+.ad-slot strong { color: #dbe7ff; font-size: 10px; }
+.ad-slot > span:last-child { color: var(--muted-2); font-size: 9px; line-height: 1.4; }
+@media (max-width: 720px) {
+  .plan-grid { grid-template-columns: 1fr; }
+  .monetization-head { display: block; }
+  .payment-badge { display: inline-block; margin-top: 9px; }
+}

@@ -48,3 +48,11 @@ Provide Godot-specific research links and queries rather than generic game-devel
 - Keep UI fast and avoid heavy media downloads.
 - Do not embed or download video media; use lightweight external YouTube links that open in a new tab.
 - The YouTube API key must stay server-side; if it is missing, invalid, out of quota, or unavailable, keep the curated direct-video shelf working without blocking idea generation.
+
+## Monetization
+- Offer a one-time Prototype Launch Pack for $4.99 USD.
+- Offer a Forge Pro subscription for $7.99 USD per month.
+- Use Stripe Checkout in test mode first, with server-side session creation and a signature-verified webhook.
+- Persist payment events and entitlements in the managed database so access does not depend only on browser storage.
+- Keep a free tier available; free users may see a clearly labeled, non-intrusive sponsor/ad slot while paid Forge Pro users are ad-free.
+- Do not claim that live ads are active until an approved ad-network publisher account and ID are configured.

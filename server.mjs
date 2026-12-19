@@ -3,10 +3,14 @@ import { readFile, stat } from 'node:fs/promises'
 import { extname, join, normalize, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createServer as createViteServer } from 'vite'
+import Stripe from 'stripe'
+import { getPaymentProduct } from './payment-products.js'
+import { databaseConfigured, getDatabase, listEntitlements, recordStripeEvent, saveCheckoutEntitlement, saveSubscriptionEntitlement } from './payment-db.js'
 
 const root = resolve(fileURLToPath(new URL('.', import.meta.url)))
 const port = Number(process.env.PORT || 3000)
 const production = process.env.NODE_ENV === 'production' || process.env.SERVE_DIST === 'true'
+const stripe = process.env.STRIPE_SECRET_KEY ? new Stripe(process.env.STRIPE_SECRET_KEY) : null
 
 const fallbackIdeas = [
   {
@@ -219,10 +223,70 @@ async function addLiveVideos(ideas, input) {
   return liveVideos ? ideas.map((idea) => ({ ...idea, videos: liveVideos })) : ideas
 }
 
+function browserOrigin(req) {
+  if (process.env.PUBLIC_APP_URL) return process.env.PUBLIC_APP_URL.replace(/\/$/, '')
+  const host = String(req.headers['x-original-host'] || req.headers['x-forwarded-host'] || req.headers.host || 'localhost:3000').split(',')[0].trim()
+  const forwardedProto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim()
+  const protocol = forwardedProto || (host.startsWith('localhost') || host.startsWith('127.0.0.1') ? 'http' : 'https')
+  return `${protocol}://${host}`
+}
+
+function paymentSetupError() {
+  if (!stripe) return new Error('Stripe is not configured for this environment')
+  if (!databaseConfigured()) return new Error('Payment storage is not configured for this environment')
+  return null
+}
+
+async function createCheckoutSession(req, input = {}) {
+  const setupError = paymentSetupError()
+  if (setupError) throw setupError
+  const product = getPaymentProduct(input.plan)
+  if (!product) throw new Error('Unknown payment plan')
+  const customerKey = String(input.customerId || '').trim().slice(0, 191)
+  if (!customerKey) throw new Error('A browser customer ID is required')
+  const metadata = { plan_key: product.key, customer_key: customerKey }
+  const params = {
+    mode: product.mode,
+    line_items: [{ price_data: { currency: product.currency, product_data: { name: product.name, description: product.description }, unit_amount: product.unitAmount, ...(product.cadence ? { recurring: { interval: product.cadence } } : {}) }, quantity: 1 }],
+    allow_promotion_codes: true,
+    client_reference_id: customerKey,
+    metadata,
+    success_url: `${browserOrigin(req)}/?checkout=success&plan=${encodeURIComponent(product.key)}`,
+    cancel_url: `${browserOrigin(req)}/?checkout=cancelled&plan=${encodeURIComponent(product.key)}`
+  }
+  if (product.mode === 'subscription') params.subscription_data = { metadata }
+  const session = await stripe.checkout.sessions.create(params)
+  return { url: session.url, plan: product.key }
+}
+
+async function handleStripeWebhook(req) {
+  if (!stripe || !process.env.STRIPE_WEBHOOK_SECRET) throw new Error('Stripe webhook is not configured')
+  if (!databaseConfigured()) throw new Error('Payment storage is not configured')
+  const rawBody = await readRawBody(req)
+  const signature = req.headers['stripe-signature']
+  const event = stripe.webhooks.constructEvent(rawBody, signature, process.env.STRIPE_WEBHOOK_SECRET)
+  if (!(await recordStripeEvent(event))) return { received: true, duplicate: true }
+  const object = event.data.object
+  if (event.type === 'checkout.session.completed') {
+    const planKey = object.metadata?.plan_key
+    if (getPaymentProduct(planKey)) await saveCheckoutEntitlement(object, planKey)
+  } else if (event.type.startsWith('customer.subscription.')) {
+    const planKey = object.metadata?.plan_key
+    if (getPaymentProduct(planKey)) await saveSubscriptionEntitlement(object, planKey)
+  }
+  return { received: true }
+}
+
 async function readBody(req) {
   let body = ''
   for await (const chunk of req) body += chunk
   return body ? JSON.parse(body) : {}
+}
+
+async function readRawBody(req) {
+  const chunks = []
+  for await (const chunk of req) chunks.push(Buffer.from(chunk))
+  return Buffer.concat(chunks)
 }
 
 function json(res, status, data) {
@@ -262,6 +326,26 @@ const vite = production ? null : await createViteServer({ server: { middlewareMo
 const server = createServer(async (req, res) => {
   try {
     const pathname = new URL(req.url, 'http://localhost').pathname
+    if (pathname === '/api/checkout' && req.method === 'POST') {
+      try {
+        return json(res, 200, await createCheckoutSession(req, await readBody(req)))
+      } catch (error) {
+        console.error('[VideoForge] Checkout error:', error.message)
+        return json(res, /Unknown payment plan|customer ID/.test(error.message) ? 400 : 503, { error: error.message })
+      }
+    }
+    if (pathname === '/api/entitlements' && req.method === 'GET') {
+      const customerId = new URL(req.url, 'http://localhost').searchParams.get('customerId')
+      return json(res, 200, { plans: await listEntitlements(customerId) })
+    }
+    if (pathname === '/api/stripe/webhook' && req.method === 'POST') {
+      try {
+        return json(res, 200, await handleStripeWebhook(req))
+      } catch (error) {
+        console.error('[VideoForge] Stripe webhook error:', error.message)
+        return json(res, 400, { error: 'Webhook verification failed' })
+      }
+    }
     if (pathname === '/api/generate' && req.method === 'POST') {
       const input = await readBody(req)
       try {
