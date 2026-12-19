@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { createServer as createViteServer } from 'vite'
 import Stripe from 'stripe'
 import { getPaymentProduct } from './payment-products.js'
-import { databaseConfigured, getDatabase, listEntitlements, recordStripeEvent, saveCheckoutEntitlement, saveSubscriptionEntitlement } from './payment-db.js'
+import { databaseConfigured, getDatabase, listEntitlements, listSiteReviews, recordStripeEvent, saveCheckoutEntitlement, saveSiteReview, saveSubscriptionEntitlement } from './payment-db.js'
 
 const root = resolve(fileURLToPath(new URL('.', import.meta.url)))
 const port = Number(process.env.PORT || 3000)
@@ -237,6 +237,18 @@ function paymentSetupError() {
   return null
 }
 
+function normalizeReview(input = {}) {
+  const customerKey = String(input.customerId || '').trim().slice(0, 191)
+  const displayName = String(input.displayName || '').replace(/\s+/g, ' ').trim().slice(0, 80)
+  const reviewText = String(input.review || '').replace(/\s+/g, ' ').trim().slice(0, 600)
+  const rating = Number(input.rating)
+  if (customerKey.length < 8) throw new Error('A browser review key is required')
+  if (displayName.length < 2) throw new Error('Please enter a display name')
+  if (!Number.isInteger(rating) || rating < 1 || rating > 5) throw new Error('Choose a rating from 1 to 5 stars')
+  if (reviewText.length < 12) throw new Error('Please write at least 12 characters')
+  return { customerKey, displayName, rating, reviewText }
+}
+
 async function createCheckoutSession(req, input = {}) {
   const setupError = paymentSetupError()
   if (setupError) throw setupError
@@ -338,6 +350,17 @@ const server = createServer(async (req, res) => {
     if (pathname === '/api/entitlements' && req.method === 'GET') {
       const customerId = new URL(req.url, 'http://localhost').searchParams.get('customerId')
       return json(res, 200, { plans: await listEntitlements(customerId) })
+    }
+    if (pathname === '/api/reviews' && req.method === 'GET') {
+      return json(res, 200, await listSiteReviews())
+    }
+    if (pathname === '/api/reviews' && req.method === 'POST') {
+      try {
+        return json(res, 201, await saveSiteReview(normalizeReview(await readBody(req))))
+      } catch (error) {
+        console.warn('[VideoForge] Review submission:', error.message)
+        return json(res, /browser review key|display name|rating|characters/.test(error.message) ? 400 : 503, { error: error.message })
+      }
     }
     if (pathname === '/api/stripe/webhook' && req.method === 'POST') {
       try {

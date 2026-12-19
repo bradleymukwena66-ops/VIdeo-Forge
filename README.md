@@ -13,6 +13,7 @@ VideoForge is a lightweight Godot game idea studio for turning a rough premise i
 - Offers a $4.99 one-time Prototype Launch Pack and a $7.99/month Forge Pro subscription through Stripe Checkout.
 - Keeps a free tier available with a labeled, non-intrusive sponsor slot; Forge Pro is ad-free.
 - Includes an owner Customize panel for fonts, colors, corner style, density, and the free-tier sponsor location.
+- Includes a site-wide review section with 1–5 star ratings and written feedback, persisted through the managed database when available.
 
 ## Run locally
 
@@ -43,6 +44,10 @@ The current app deliberately shows a placement preview rather than pretending th
 6. Verify that Forge Pro remains ad-free and check the layout at desktop and mobile widths before publishing.
 
 Until those steps are complete, keep the in-product placement set to a preview or Off / hidden. The Customize panel saves the placement in `videoforge-ui-settings`; it does not activate a network or store a publisher secret.
+
+## Site reviews
+
+The public review section uses `GET /api/reviews` to load site feedback and `POST /api/reviews` to create or update one review per browser customer key. Visitors provide only a display name, rating, and short review; no email or password is requested. The server limits names and review length and persists records in `vf_site_reviews` when `DATABASE_URL` is configured. The no-database local fallback is intentionally in-memory and should not be treated as production storage.
 
 ## Validation
 

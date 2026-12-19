@@ -65,3 +65,9 @@ Provide Godot-specific research links and queries rather than generic game-devel
 - Let the owner choose the free-tier sponsor placeholder location: monetization panel, after the creative brief, below the idea shelf, production board, footer, or hidden.
 - The placement editor controls only the free-tier placeholder; Forge Pro must remain ad-free at every placement.
 - Show an in-product ad setup guide explaining publisher approval, publisher/ad-unit IDs, consent, clear labeling, test mode, and the need to replace the placeholder with an approved network component before claiming live ads.
+
+## Site feedback
+- Provide a site-wide review area with a 1–5 star rating and written feedback form.
+- Reviews should not require email, password, or a new account in the first release.
+- Persist one review per browser customer key when the managed database is available, allowing the same visitor to update their review.
+- Validate and length-limit review content server-side, and show only the reviewer's display name, rating, text, and date publicly.

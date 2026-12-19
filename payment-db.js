@@ -26,6 +26,17 @@ const schemaStatements = [
     INDEX vf_entitlements_customer_idx (customer_key),
     INDEX vf_entitlements_email_idx (email),
     INDEX vf_entitlements_subscription_idx (stripe_subscription_id)
+  ) ENGINE=InnoDB`,
+  `CREATE TABLE IF NOT EXISTS vf_site_reviews (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    customer_key VARCHAR(191) NOT NULL UNIQUE,
+    display_name VARCHAR(80) NOT NULL,
+    rating TINYINT UNSIGNED NOT NULL,
+    review_text VARCHAR(600) NOT NULL,
+    status VARCHAR(20) NOT NULL DEFAULT 'published',
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    INDEX vf_site_reviews_status_created_idx (status, created_at)
   ) ENGINE=InnoDB`
 ]
 
@@ -108,4 +119,50 @@ export async function listEntitlements(customerKey) {
     [String(customerKey)]
   )
   return rows
+}
+
+const reviewMemory = []
+
+function reviewSummary(rows) {
+  const reviews = rows.map((row) => ({
+    id: row.id,
+    displayName: row.displayName || row.display_name,
+    rating: Number(row.rating),
+    review: row.review || row.review_text,
+    createdAt: row.createdAt || row.created_at
+  }))
+  const average = reviews.length ? reviews.reduce((sum, review) => sum + review.rating, 0) / reviews.length : 0
+  return { reviews, average: Number(average.toFixed(1)), count: reviews.length }
+}
+
+export async function listSiteReviews() {
+  const db = await getDatabase()
+  if (!db) return reviewSummary(reviewMemory)
+  const [rows] = await db.execute(
+    `SELECT id, display_name AS displayName, rating, review_text AS review, created_at AS createdAt
+     FROM vf_site_reviews
+     WHERE status = 'published'
+     ORDER BY created_at DESC
+     LIMIT 24`
+  )
+  return reviewSummary(rows)
+}
+
+export async function saveSiteReview({ customerKey, displayName, rating, reviewText }) {
+  const db = await getDatabase()
+  if (!db) {
+    const next = { id: `local-${Date.now()}`, displayName, rating, review: reviewText, createdAt: new Date().toISOString(), customerKey }
+    const existingIndex = reviewMemory.findIndex((review) => review.customerKey === customerKey)
+    if (existingIndex >= 0) reviewMemory.splice(existingIndex, 1)
+    reviewMemory.unshift(next)
+    reviewMemory.splice(24)
+    return reviewSummary(reviewMemory)
+  }
+  await db.execute(
+    `INSERT INTO vf_site_reviews (customer_key, display_name, rating, review_text)
+     VALUES (?, ?, ?, ?)
+     ON DUPLICATE KEY UPDATE display_name = VALUES(display_name), rating = VALUES(rating), review_text = VALUES(review_text), status = 'published'`,
+    [customerKey, displayName, rating, reviewText]
+  )
+  return listSiteReviews()
 }

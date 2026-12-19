@@ -306,6 +306,33 @@ function MonetizationPanel({ plans, onCheckout, checkoutBusy, adPlacement }) {
   </section>
 }
 
+function ReviewStars({ value, onChange }) {
+  const interactive = typeof onChange === 'function'
+  return <div className={`review-stars ${interactive ? 'review-stars-input' : ''}`} role={interactive ? 'radiogroup' : undefined} aria-label={interactive ? 'Choose a star rating' : `${value} out of 5 stars`}>
+    {[1, 2, 3, 4, 5].map((star) => interactive
+      ? <button type="button" key={star} className={star <= value ? 'is-filled' : ''} onClick={() => onChange(star)} aria-label={`${star} star${star === 1 ? '' : 's'}`} aria-pressed={star === value}>★</button>
+      : <span key={star} className={star <= value ? 'is-filled' : ''}>★</span>)}
+  </div>
+}
+
+function reviewDate(value) {
+  try {
+    return new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric' }).format(new Date(value))
+  } catch {
+    return 'Recently'
+  }
+}
+
+function SiteReviews({ reviews, stats, form, onFormChange, onSubmit, submitting }) {
+  return <section className="reviews-section" id="reviews">
+    <div className="section-header"><div><span className="eyebrow mono">03 / SITE SIGNAL</span><h2>What builders say <span className="count-badge">{stats.count}</span></h2></div><div className="review-summary"><strong>{stats.count ? stats.average.toFixed(1) : '—'}</strong><ReviewStars value={Math.round(stats.average || 0)} /><span>{stats.count ? `${stats.count} ${stats.count === 1 ? 'review' : 'reviews'}` : 'Be the first to leave a signal'}</span></div></div>
+    <div className="review-layout">
+      <div className="review-list">{reviews.length ? reviews.map((review) => <article className="review-card" key={review.id}><div className="review-card-head"><div><strong>{review.displayName}</strong><span className="review-date mono">{reviewDate(review.createdAt)}</span></div><ReviewStars value={review.rating} /></div><p>“{review.review}”</p></article>) : <div className="review-empty"><span className="empty-icon"><Icon name="spark" size={18} /></span><strong>No public reviews yet.</strong><span>Your first note can help other Godot builders decide whether VideoForge fits their workflow.</span></div>}</div>
+      <form className="review-form" onSubmit={onSubmit}><div><span className="eyebrow mono">LEAVE A SIGNAL</span><h3>Share your experience</h3><p className="review-form-note">No email or password required. Keep it useful and avoid personal information.</p></div><label className="field"><span className="field-label">Display name</span><input required maxLength={80} value={form.displayName} onChange={(event) => onFormChange('displayName', event.target.value)} placeholder="Your name" /></label><div className="review-rating-field"><span className="field-label">Rating</span><ReviewStars value={form.rating} onChange={(value) => onFormChange('rating', value)} /></div><label className="field"><span className="field-label">Review</span><textarea required maxLength={600} minLength={12} value={form.review} onChange={(event) => onFormChange('review', event.target.value)} placeholder="What helped, what could be better?" /><span className="field-hint">{form.review.length}/600 characters</span></label><button className="button button-primary review-submit" type="submit" disabled={submitting}>{submitting ? 'Saving review…' : <>Publish review <Icon name="arrow" size={15} /></>}</button></form>
+    </div>
+  </section>
+}
+
 export default function App() {
   const stored = getStoredSession()
   const storedUi = getStoredUiSettings()
@@ -321,6 +348,10 @@ export default function App() {
   const [uiSettings, setUiSettings] = useState(storedUi)
   const [draftUiSettings, setDraftUiSettings] = useState(storedUi)
   const [customizeOpen, setCustomizeOpen] = useState(false)
+  const [reviews, setReviews] = useState([])
+  const [reviewStats, setReviewStats] = useState({ average: 0, count: 0 })
+  const [reviewForm, setReviewForm] = useState({ displayName: '', rating: 5, review: '' })
+  const [reviewSubmitting, setReviewSubmitting] = useState(false)
   const selectedIdea = useMemo(() => ideas.find((idea) => idea.id === selectedId) || ideas[0], [ideas, selectedId])
   const forgePro = entitlementPlans.includes('forge_pro')
   const font = FONT_OPTIONS.find((option) => option.key === uiSettings.font) || FONT_OPTIONS[0]
@@ -337,6 +368,7 @@ export default function App() {
 
   useEffect(() => {
     fetch(`/api/entitlements?customerId=${encodeURIComponent(customerId)}`).then((response) => response.ok ? response.json() : { plans: [] }).then((data) => setEntitlementPlans((data.plans || []).map((plan) => plan.plan_key))).catch(() => {})
+    fetch('/api/reviews').then((response) => response.ok ? response.json() : { reviews: [], average: 0, count: 0 }).then((data) => { setReviews(Array.isArray(data.reviews) ? data.reviews : []); setReviewStats({ average: Number(data.average) || 0, count: Number(data.count) || 0 }) }).catch(() => {})
     const checkout = new URLSearchParams(window.location.search).get('checkout')
     if (checkout === 'success') setNotice('Checkout returned successfully. Your entitlement will appear after Stripe confirms the payment.')
     if (checkout === 'cancelled') setNotice('Checkout cancelled. Your free studio remains available.')
@@ -365,6 +397,11 @@ export default function App() {
     document.querySelector('.brief-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
 
+  const jumpToReviews = () => {
+    setMobileOpen(false)
+    document.querySelector('.reviews-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
+
   const resetStudio = () => {
     setForm(DEFAULT_FORM)
     setIdeas(FALLBACK_IDEAS)
@@ -390,6 +427,25 @@ export default function App() {
       setNotice(error.message || 'Checkout is unavailable right now. Free studio access is still active.')
     } finally {
       setCheckoutBusy(false)
+    }
+  }
+
+  async function submitReview(event) {
+    event.preventDefault()
+    setReviewSubmitting(true)
+    setNotice('Saving your site review…')
+    try {
+      const response = await fetch('/api/reviews', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...reviewForm, customerId }) })
+      const data = await response.json()
+      if (!response.ok) throw new Error(data.error || 'Review could not be saved')
+      setReviews(Array.isArray(data.reviews) ? data.reviews : [])
+      setReviewStats({ average: Number(data.average) || 0, count: Number(data.count) || 0 })
+      setReviewForm({ displayName: '', rating: 5, review: '' })
+      setNotice('Thanks — your review is now live.')
+    } catch (error) {
+      setNotice(error.message || 'Review could not be saved. Please try again.')
+    } finally {
+      setReviewSubmitting(false)
     }
   }
 
@@ -430,7 +486,7 @@ export default function App() {
     <aside className={`side-rail ${mobileOpen ? 'rail-open' : ''}`}>
       <div className="brand"><span className="brand-mark">VF</span><span className="brand-name">VideoForge</span></div>
       <div className="rail-rule" />
-      <nav className="rail-nav"><button className="rail-item active" onClick={jumpToBrief}><Icon name="spark" size={18} /><span>Idea studio</span></button><button className="rail-item" onClick={() => { setNotice('Your current session is saved locally in this browser.'); jumpToBrief() }}><Icon name="layers" size={18} /><span>Sessions</span></button><button className="rail-item" onClick={() => { applyPreset({ topic: 'A small 3D Godot exploration game about discovering a floating ruin', audience: 'Players who like atmospheric exploration', format: '3D exploration prototype' }); jumpToBrief() }}><Icon name="bookmark" size={18} /><span>Templates</span></button><button className={`rail-item ${customizeOpen ? 'active' : ''}`} onClick={() => { setDraftUiSettings(uiSettings); setCustomizeOpen(true); setMobileOpen(false) }}><Icon name="sliders" size={18} /><span>Customize</span></button></nav>
+      <nav className="rail-nav"><button className="rail-item active" onClick={jumpToBrief}><Icon name="spark" size={18} /><span>Idea studio</span></button><button className="rail-item" onClick={() => { setNotice('Your current session is saved locally in this browser.'); jumpToBrief() }}><Icon name="layers" size={18} /><span>Sessions</span></button><button className="rail-item" onClick={() => { applyPreset({ topic: 'A small 3D Godot exploration game about discovering a floating ruin', audience: 'Players who like atmospheric exploration', format: '3D exploration prototype' }); jumpToBrief() }}><Icon name="bookmark" size={18} /><span>Templates</span></button><button className="rail-item" onClick={jumpToReviews}><Icon name="check" size={18} /><span>Reviews</span></button><button className={`rail-item ${customizeOpen ? 'active' : ''}`} onClick={() => { setDraftUiSettings(uiSettings); setCustomizeOpen(true); setMobileOpen(false) }}><Icon name="sliders" size={18} /><span>Customize</span></button></nav>
       <div className="rail-bottom"><div className="rail-status"><span className="signal-dot" /><span><strong>Studio mode</strong><small>AI + local fallback / Godot</small></span></div><span className="mono version">v0.1</span></div>
     </aside>
     <main className="main-content">
@@ -442,6 +498,7 @@ export default function App() {
       <section className="ideas-section"><div className="section-header"><div><span className="eyebrow mono">02 / IDEA SHELF</span><h2>Pick the strongest game signal <span className="count-badge">{ideas.length}</span></h2></div><span className="section-caption">Compare by hook, core loop, and how realistic it is to build in Godot.</span></div><div className="idea-grid">{ideas.map((idea, index) => <IdeaCard key={idea.id} idea={idea} index={index} selected={idea.id === selectedId} onSelect={setSelectedId} />)}</div></section>
       {showAd('ideas') && <AdSlot placement="ideas" />}
       <div className="notice"><span className="notice-mark"><Icon name="spark" size={14} /></span><span>{notice}</span></div>
+      <SiteReviews reviews={reviews} stats={reviewStats} form={reviewForm} onFormChange={(key, value) => setReviewForm((current) => ({ ...current, [key]: value }))} onSubmit={submitReview} submitting={reviewSubmitting} />
       <footer><span>VideoForge / a focused planning desk for independent Godot developers</span><span className="mono">GODOT RESEARCH LINKS / YOUTUBE API OPTIONAL</span></footer>
       {showAd('footer') && <AdSlot placement="footer" />}
     </main>

@@ -7,6 +7,8 @@ Generated sessions remain in `localStorage` for the no-login studio experience. 
 
 The owner-facing Customize panel stores visual settings separately under `videoforge-ui-settings`: font choice, accent/background/panel/text colors, corner radius, density, and free-tier ad placement. The active values are applied through CSS custom properties on the app shell, while the draft values are only committed after Save and apply. Ad placement is a presentation rule for one shared `AdSlot` component, so the free-tier placeholder can move between the monetization panel, creative brief, idea shelf, production board, or footer without duplicating network code. The Forge Pro entitlement gates the component off regardless of the saved placement.
 
+The site-wide review area uses `/api/reviews` with a small server-side validation boundary. A guest browser's existing customer key is used as the review key, so a visitor can create or update one review without a login or email collection. Reviews persist in `vf_site_reviews` when the managed MySQL-compatible database is available; the local development fallback is in-memory only. Public responses expose display name, rating, text, and date, never the browser key.
+
 ## Design direction
 
 Three possible styles were considered:
