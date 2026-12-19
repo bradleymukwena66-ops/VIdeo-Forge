@@ -5,6 +5,8 @@ VideoForge is a lightweight React/Vite web app with a small Node HTTP server. Th
 
 Generated sessions remain in `localStorage` for the no-login studio experience. Stripe payment events and entitlements persist in the managed MySQL-compatible database, with idempotent event IDs and plan/customer references. The current guest checkout associates a browser-generated customer key with the Stripe checkout email; accounts can be added later for cross-device access. The Prototype Launch Pack is a $4.99 one-time purchase and Forge Pro is a $7.99 monthly subscription. Free users retain the core studio with a clearly labeled sponsor slot; the actual ad network is intentionally not activated until a publisher account is supplied. YouTube recommendations use the optional server-side API with a curated direct-link fallback. The route manifest exposes `/`.
 
+The owner-facing Customize panel stores visual settings separately under `videoforge-ui-settings`: font choice, accent/background/panel/text colors, corner radius, density, and free-tier ad placement. The active values are applied through CSS custom properties on the app shell, while the draft values are only committed after Save and apply. Ad placement is a presentation rule for one shared `AdSlot` component, so the free-tier placeholder can move between the monetization panel, creative brief, idea shelf, production board, or footer without duplicating network code. The Forge Pro entitlement gates the component off regardless of the saved placement.
+
 ## Design direction
 
 Three possible styles were considered:

@@ -108,6 +108,7 @@ function Icon({ name, size = 18 }) {
     film: <><rect x="4" y="4" width="16" height="16" rx="2" /><path d="M8 4v16M16 4v16M4 8h4M16 8h4M4 16h4M16 16h4" /></>,
     refresh: <><path d="M20 11a8 8 0 0 0-14.7-4L4 9" /><path d="M4 4v5h5" /><path d="M4 13a8 8 0 0 0 14.7 4L20 15" /><path d="M20 20v-5h-5" /></>,
     bookmark: <path d="M6 4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18l-6-4-6 4V4Z" />,
+    sliders: <><path d="M4 6h8" /><path d="M16 6h4" /><path d="M4 12h3" /><path d="M11 12h9" /><path d="M4 18h9" /><path d="M17 18h3" /><circle cx="14" cy="6" r="2" /><circle cx="9" cy="12" r="2" /><circle cx="15" cy="18" r="2" /></>,
     menu: <><path d="M4 7h16M4 12h16M4 17h16" /></>
   }
   return <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{paths[name]}</svg>
@@ -119,6 +120,42 @@ function getStoredSession() {
     return session?.version === 2 ? session : null
   } catch {
     return null
+  }
+}
+
+const DEFAULT_UI_SETTINGS = {
+  font: 'inter',
+  accent: '#c8f35a',
+  ink: '#080c12',
+  panel: '#0d131c',
+  text: '#eef1e9',
+  radius: 'sharp',
+  density: 'comfortable',
+  adPlacement: 'monetization'
+}
+
+const FONT_OPTIONS = [
+  { key: 'inter', label: 'Inter', value: "'Inter', ui-sans-serif, system-ui, sans-serif" },
+  { key: 'system', label: 'System sans', value: 'ui-sans-serif, system-ui, sans-serif' },
+  { key: 'mono', label: 'IBM Plex Mono', value: "'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" },
+  { key: 'serif', label: 'Readable serif', value: 'Georgia, Cambria, "Times New Roman", serif' }
+]
+
+const AD_PLACEMENTS = [
+  { key: 'monetization', label: 'Monetization panel', detail: 'Near the plan cards, where free-tier context is clearest.' },
+  { key: 'brief', label: 'After creative brief', detail: 'Between the brief controls and generated ideas.' },
+  { key: 'ideas', label: 'Below idea shelf', detail: 'After the idea cards, before the saved-session notice.' },
+  { key: 'board', label: 'Production board', detail: 'At the end of the selected Godot build plan.' },
+  { key: 'footer', label: 'Footer', detail: 'At the bottom of the workspace, away from creation controls.' },
+  { key: 'hidden', label: 'Off / hidden', detail: 'Keep the free-tier placeholder hidden until a network is ready.' }
+]
+
+function getStoredUiSettings() {
+  try {
+    const settings = JSON.parse(localStorage.getItem('videoforge-ui-settings'))
+    return settings ? { ...DEFAULT_UI_SETTINGS, ...settings } : DEFAULT_UI_SETTINGS
+  } catch {
+    return DEFAULT_UI_SETTINGS
   }
 }
 
@@ -213,7 +250,7 @@ function AssetGroup({ group }) {
   </div>
 }
 
-function ProductionBoard({ idea, form, onCopy }) {
+function ProductionBoard({ idea, form, onCopy, adSlot }) {
   const videos = idea?.videos || referenceData(0, /3d/i.test(form.format)).videos
   const similarGames = idea?.similarGames || referenceData(0, /3d/i.test(form.format)).similarGames
   if (!idea) return <aside className="board empty-board"><div className="empty-icon"><Icon name="bookmark" size={23} /></div><span className="eyebrow mono">SELECT AN IDEA</span><h2>Your Godot board is waiting.</h2><p>Choose the strongest game signal from the shelf and this column will turn it into a buildable Godot plan.</p></aside>
@@ -224,11 +261,39 @@ function ProductionBoard({ idea, form, onCopy }) {
     <section className="board-section"><div className="section-title"><span className="section-number">01</span><div><span className="eyebrow mono">BUILD MAP</span><h3>Godot build outline</h3></div></div><div className="scene-list">{idea.scenes.map((scene) => <div className="scene" key={scene.time}><span className="scene-time mono">{scene.time}</span><div><strong>{scene.title}</strong><p>{scene.detail}</p></div></div>)}</div></section>
     <section className="board-section"><div className="section-title"><span className="section-number">02</span><div><span className="eyebrow mono">GODOT KIT</span><h3>Assets + features to build</h3></div></div><div className="asset-list">{idea.assets.map((group) => <AssetGroup key={group.type} group={group} />)}</div></section>
     <section className="board-section"><div className="section-title"><span className="section-number">03</span><div><span className="eyebrow mono">GODOT VIDEO SHELF</span><h3>Watch these first</h3></div></div><p className="board-note">{videos.some((video) => video.source === 'youtube-api') ? 'Live YouTube API matches for this Godot brief. Open one to learn the exact feature behind the concept.' : 'Direct Godot tutorial videos are ready. Live YouTube search is optional; curated links stay available when it is not configured.'}</p><div className="research-list">{videos.map((video) => <a className="research-card video-card" href={video.url} target="_blank" rel="noreferrer" key={video.url}><div className="research-icon"><Icon name="play" size={13} /></div><div className="research-copy"><strong>{video.title}</strong><span>{video.why}</span><small className="mono">{video.channel} / {video.source === 'youtube-api' ? 'LIVE YOUTUBE' : 'CURATED VIDEO'}</small></div><Icon name="external" size={15} /></a>)}</div><div className="section-title similar-title"><span className="section-number">04</span><div><span className="eyebrow mono">INSPIRATION CHECK</span><h3>Similar games to study</h3></div></div><p className="board-note">Borrow patterns, not content. Use these references to understand what makes the loop readable and memorable.</p><div className="similar-list">{similarGames.map((game) => <div className="similar-card" key={game.title}><strong>{game.title}</strong><span>{game.reason}</span></div>)}</div><div className="section-title similar-title"><span className="section-number">05</span><div><span className="eyebrow mono">SEARCH BACKUP</span><h3>More Godot references</h3></div></div><div className="research-list">{idea.research.map((item) => <a className="research-card" href={youtubeUrl(item.query)} target="_blank" rel="noreferrer" key={item.title}><div className="research-icon"><Icon name="play" size={13} /></div><div className="research-copy"><strong>{item.title}</strong><span>{item.purpose}</span><small className="mono">YT SEARCH / {item.query}</small></div><Icon name="external" size={15} /></a>)}</div></section>
-    <div className="next-step"><span className="next-icon"><Icon name="arrow" size={16} /></span><div><span className="eyebrow mono">NEXT MOVE</span><strong>Build the core loop before polishing the menu.</strong></div></div>
+    <div className="next-step"><span className="next-icon"><Icon name="arrow" size={16} /></span><div><span className="eyebrow mono">NEXT MOVE</span><strong>Build the core loop before polishing the menu.</strong></div></div>{adSlot}
   </aside>
 }
 
-function MonetizationPanel({ plans, onCheckout, checkoutBusy }) {
+function AdSlot({ placement }) {
+  const location = AD_PLACEMENTS.find((item) => item.key === placement)
+  return <section className="ad-slot" aria-label={`Free tier sponsor space preview: ${location?.label || 'selected placement'}`}>
+    <div className="ad-slot-topline"><span className="eyebrow mono">FREE STUDIO / SPONSOR SPACE</span><span className="tag tag-muted">PLACEMENT PREVIEW</span></div>
+    <strong>Free users can keep generating.</strong>
+    <span>This is a non-live placeholder at the selected location. Connect an approved publisher ID before serving network ads.</span>
+  </section>
+}
+
+function CustomizePanel({ settings, onChange, onSave, onReset, onClose }) {
+  return <section className="customize-panel">
+    <div className="customize-head"><div><span className="eyebrow mono">STUDIO CONTROL / UI CUSTOMIZER</span><h2>Make the workspace yours.</h2><p>These settings are saved in this browser and apply to your VideoForge owner view.</p></div><button className="icon-button" onClick={onClose} aria-label="Close customization panel">×</button></div>
+    <div className="customize-grid">
+      <div className="customize-section"><div className="customize-section-title"><span className="section-number">01</span><div><span className="eyebrow mono">VISUAL SYSTEM</span><h3>Type, color, and shape</h3></div></div><div className="customize-fields">
+        <Field label="Interface font"><select value={settings.font} onChange={(event) => onChange('font', event.target.value)}>{FONT_OPTIONS.map((font) => <option key={font.key} value={font.key}>{font.label}</option>)}</select></Field>
+        <Field label="Accent color"><div className="color-control"><input type="color" value={settings.accent} onChange={(event) => onChange('accent', event.target.value)} /><span className="mono">{settings.accent.toUpperCase()}</span></div></Field>
+        <Field label="Background color"><div className="color-control"><input type="color" value={settings.ink} onChange={(event) => onChange('ink', event.target.value)} /><span className="mono">{settings.ink.toUpperCase()}</span></div></Field>
+        <Field label="Panel color"><div className="color-control"><input type="color" value={settings.panel} onChange={(event) => onChange('panel', event.target.value)} /><span className="mono">{settings.panel.toUpperCase()}</span></div></Field>
+        <Field label="Text color"><div className="color-control"><input type="color" value={settings.text} onChange={(event) => onChange('text', event.target.value)} /><span className="mono">{settings.text.toUpperCase()}</span></div></Field>
+        <Field label="Corner style"><select value={settings.radius} onChange={(event) => onChange('radius', event.target.value)}><option value="sharp">Sharp / studio</option><option value="soft">Soft / friendly</option></select></Field>
+        <Field label="Content density"><select value={settings.density} onChange={(event) => onChange('density', event.target.value)}><option value="compact">Compact</option><option value="comfortable">Comfortable</option><option value="spacious">Spacious</option></select></Field>
+      </div></div>
+      <div className="customize-section"><div className="customize-section-title"><span className="section-number">02</span><div><span className="eyebrow mono">FREE-TIER SUPPORT</span><h3>Choose the sponsor location</h3></div></div><p className="customize-note">This controls only the labeled free-tier placeholder. Forge Pro stays ad-free regardless of the selected location.</p><div className="placement-list">{AD_PLACEMENTS.map((placement) => <label className={`placement-option ${settings.adPlacement === placement.key ? 'is-selected' : ''}`} key={placement.key}><input type="radio" name="ad-placement" value={placement.key} checked={settings.adPlacement === placement.key} onChange={() => onChange('adPlacement', placement.key)} /><span><strong>{placement.label}</strong><small>{placement.detail}</small></span><span className="placement-check">{settings.adPlacement === placement.key ? 'ON' : ''}</span></label>)}</div><details className="ad-guide"><summary>Ad setup guide</summary><ol><li>Choose a network such as Google AdSense and review its current publisher and site-approval requirements.</li><li>Create and verify the publisher account, then add the production domain.</li><li>Copy the publisher ID and the ad-unit or slot ID supplied after approval.</li><li>Replace this placeholder with the network's approved script/component on the server-rendered ad slot; keep secrets and consent logic out of client-only storage.</li><li>Label ads clearly, never encourage accidental clicks, respect privacy/consent requirements, and test with the network's test mode first.</li><li>Keep the Forge Pro branch ad-free and re-check layout on mobile before going live.</li></ol></details></div>
+    </div>
+    <div className="customize-actions"><span className="customize-save-note"><span className="signal-dot" /> Apply changes to this browser only.</span><div><button className="button button-ghost" onClick={onReset}>Reset defaults</button><button className="button button-primary" onClick={onSave}>Save and apply <Icon name="check" size={14} /></button></div></div>
+  </section>
+}
+
+function MonetizationPanel({ plans, onCheckout, checkoutBusy, adPlacement }) {
   const forgePro = plans.includes('forge_pro')
   return <section className="monetization-panel">
     <div className="monetization-head"><div><span className="eyebrow mono">STUDIO ACCESS</span><h2>Keep building, your way.</h2></div><span className="payment-badge mono">STRIPE TEST MODE</span></div>
@@ -237,12 +302,13 @@ function MonetizationPanel({ plans, onCheckout, checkoutBusy }) {
       const active = plans.includes(plan.key)
       return <article className={`plan-card ${active ? 'plan-active' : ''}`} key={plan.key}><div className="plan-top"><span className="plan-name">{plan.name}</span>{active && <span className="tag tag-green">Active</span>}</div><div className="plan-price">{plan.price}<small>{plan.cadence}</small></div><p>{plan.summary}</p><ul>{plan.bullets.map((bullet) => <li key={bullet}><span className="check-box"><Icon name="check" size={11} /></span>{bullet}</li>)}</ul><button className={active ? 'button button-selected plan-button' : 'button button-primary plan-button'} disabled={active || checkoutBusy} onClick={() => onCheckout(plan.key)}>{active ? 'Unlocked' : checkoutBusy ? 'Opening checkout…' : 'Choose plan'}{!active && <Icon name="arrow" size={14} />}</button></article>
     })}</div>
-    {!forgePro && <div className="ad-slot" aria-label="Free tier sponsor space"><span className="eyebrow mono">FREE STUDIO / SPONSOR SPACE</span><strong>Free users can keep generating.</strong><span>Actual network ads can be connected after an ad publisher account is supplied. This space stays non-intrusive.</span></div>}
+    {!forgePro && adPlacement === 'monetization' && <AdSlot placement={adPlacement} />}
   </section>
 }
 
 export default function App() {
   const stored = getStoredSession()
+  const storedUi = getStoredUiSettings()
   const [form, setForm] = useState(stored?.form || DEFAULT_FORM)
   const [ideas, setIdeas] = useState(stored?.ideas || FALLBACK_IDEAS)
   const [selectedId, setSelectedId] = useState(stored?.selectedId || FALLBACK_IDEAS[0].id)
@@ -252,11 +318,22 @@ export default function App() {
   const [customerId] = useState(getCustomerId)
   const [entitlementPlans, setEntitlementPlans] = useState([])
   const [checkoutBusy, setCheckoutBusy] = useState(false)
+  const [uiSettings, setUiSettings] = useState(storedUi)
+  const [draftUiSettings, setDraftUiSettings] = useState(storedUi)
+  const [customizeOpen, setCustomizeOpen] = useState(false)
   const selectedIdea = useMemo(() => ideas.find((idea) => idea.id === selectedId) || ideas[0], [ideas, selectedId])
+  const forgePro = entitlementPlans.includes('forge_pro')
+  const font = FONT_OPTIONS.find((option) => option.key === uiSettings.font) || FONT_OPTIONS[0]
+  const uiStyle = { '--font-ui': font.value, '--chartreuse': uiSettings.accent, '--ink': uiSettings.ink, '--panel': uiSettings.panel, '--text': uiSettings.text, '--radius': uiSettings.radius === 'soft' ? '11px' : '3px', '--density-scale': uiSettings.density === 'compact' ? '.88' : uiSettings.density === 'spacious' ? '1.12' : '1' }
+  const showAd = (placement) => !forgePro && uiSettings.adPlacement === placement
 
   useEffect(() => {
     localStorage.setItem('videoforge-session', JSON.stringify({ version: 2, form, ideas, selectedId }))
   }, [form, ideas, selectedId])
+
+  useEffect(() => {
+    localStorage.setItem('videoforge-ui-settings', JSON.stringify(uiSettings))
+  }, [uiSettings])
 
   useEffect(() => {
     fetch(`/api/entitlements?customerId=${encodeURIComponent(customerId)}`).then((response) => response.ok ? response.json() : { plans: [] }).then((data) => setEntitlementPlans((data.plans || []).map((plan) => plan.plan_key))).catch(() => {})
@@ -269,6 +346,18 @@ export default function App() {
   const applyPreset = (preset) => {
     setForm((current) => ({ ...current, ...preset }))
     setNotice('Preset loaded. Generate ideas when you are ready.')
+  }
+
+  const updateUiSetting = (key, value) => setDraftUiSettings((current) => ({ ...current, [key]: value }))
+  const saveUiSettings = () => {
+    setUiSettings(draftUiSettings)
+    setCustomizeOpen(false)
+    setNotice(draftUiSettings.adPlacement === 'hidden' ? 'Workspace styling saved. Free-tier sponsor space is hidden.' : 'Workspace styling and sponsor placement saved in this browser.')
+  }
+  const resetUiSettings = () => {
+    setDraftUiSettings(DEFAULT_UI_SETTINGS)
+    setUiSettings(DEFAULT_UI_SETTINGS)
+    setNotice('VideoForge visual defaults restored.')
   }
 
   const jumpToBrief = () => {
@@ -336,23 +425,27 @@ export default function App() {
     }
   }
 
-  return <div className="app-shell">
+  return <div className="app-shell" style={uiStyle}>
     <header className="mobile-header"><button className="icon-button" onClick={() => setMobileOpen(!mobileOpen)}><Icon name="menu" /></button><div className="brand"><span className="brand-mark">VF</span><span>VideoForge</span></div><span className="live-badge"><span className="signal-dot" /> LIVE</span></header>
     <aside className={`side-rail ${mobileOpen ? 'rail-open' : ''}`}>
       <div className="brand"><span className="brand-mark">VF</span><span className="brand-name">VideoForge</span></div>
       <div className="rail-rule" />
-      <nav className="rail-nav"><button className="rail-item active" onClick={jumpToBrief}><Icon name="spark" size={18} /><span>Idea studio</span></button><button className="rail-item" onClick={() => { setNotice('Your current session is saved locally in this browser.'); jumpToBrief() }}><Icon name="layers" size={18} /><span>Sessions</span></button><button className="rail-item" onClick={() => { applyPreset({ topic: 'A small 3D Godot exploration game about discovering a floating ruin', audience: 'Players who like atmospheric exploration', format: '3D exploration prototype' }); jumpToBrief() }}><Icon name="bookmark" size={18} /><span>Templates</span></button></nav>
+      <nav className="rail-nav"><button className="rail-item active" onClick={jumpToBrief}><Icon name="spark" size={18} /><span>Idea studio</span></button><button className="rail-item" onClick={() => { setNotice('Your current session is saved locally in this browser.'); jumpToBrief() }}><Icon name="layers" size={18} /><span>Sessions</span></button><button className="rail-item" onClick={() => { applyPreset({ topic: 'A small 3D Godot exploration game about discovering a floating ruin', audience: 'Players who like atmospheric exploration', format: '3D exploration prototype' }); jumpToBrief() }}><Icon name="bookmark" size={18} /><span>Templates</span></button><button className={`rail-item ${customizeOpen ? 'active' : ''}`} onClick={() => { setDraftUiSettings(uiSettings); setCustomizeOpen(true); setMobileOpen(false) }}><Icon name="sliders" size={18} /><span>Customize</span></button></nav>
       <div className="rail-bottom"><div className="rail-status"><span className="signal-dot" /><span><strong>Studio mode</strong><small>AI + local fallback / Godot</small></span></div><span className="mono version">v0.1</span></div>
     </aside>
     <main className="main-content">
-      <div className="topbar"><div><span className="eyebrow mono">IDEA STUDIO / 001</span><h1>Turn a loose thought into a <em>buildable</em> plan.</h1></div><div className="topbar-right"><span className="connection"><span className="signal-dot" /> Godot-aware AI connected</span><button className="button button-ghost refresh-button" onClick={resetStudio}><Icon name="refresh" size={15} /> Reset</button></div></div>
-      <MonetizationPanel plans={entitlementPlans} onCheckout={startCheckout} checkoutBusy={checkoutBusy} />
+      <div className="topbar"><div><span className="eyebrow mono">IDEA STUDIO / 001</span><h1>Turn a loose thought into a <em>buildable</em> plan.</h1></div><div className="topbar-right"><span className="connection"><span className="signal-dot" /> Godot-aware AI connected</span><button className="button button-ghost refresh-button" onClick={() => { setDraftUiSettings(uiSettings); setCustomizeOpen(true) }}><Icon name="sliders" size={15} /> Customize</button><button className="button button-ghost refresh-button" onClick={resetStudio}><Icon name="refresh" size={15} /> Reset</button></div></div>
+      {customizeOpen && <CustomizePanel settings={draftUiSettings} onChange={updateUiSetting} onSave={saveUiSettings} onReset={resetUiSettings} onClose={() => setCustomizeOpen(false)} />}
+      <MonetizationPanel plans={entitlementPlans} onCheckout={startCheckout} checkoutBusy={checkoutBusy} adPlacement={uiSettings.adPlacement} />
       <section className="brief-panel"><div className="panel-heading"><div><span className="eyebrow mono">01 / CREATIVE BRIEF</span><h2>Set the signal</h2></div><div className="panel-tools"><span className="engine-lock"><span className="signal-dot" /> GODOT 4 ONLY</span><span className="panel-note">{form.topic.length}/120</span></div></div><div className="brief-grid"><Field label="Game premise"><textarea maxLength="120" value={form.topic} onChange={(event) => update('topic', event.target.value)} placeholder="What game do you want to build?" /></Field><Field label="Player audience"><input value={form.audience} onChange={(event) => update('audience', event.target.value)} placeholder="Who should care?" /></Field><Field label="Target platform"><select value={form.platform} onChange={(event) => update('platform', event.target.value)}><option>PC + Web</option><option>PC only</option><option>Android</option><option>Web export</option><option>Desktop + mobile</option></select></Field><Field label="Tone"><select value={form.tone} onChange={(event) => update('tone', event.target.value)}><option>Smart + practical</option><option>Warm + personal</option><option>Bold + contrarian</option><option>Playful + fast</option><option>Cinematic + reflective</option></select></Field><Field label="Game genre / scope"><select value={form.format} onChange={(event) => update('format', event.target.value)}><option>2D puzzle prototype</option><option>3D exploration prototype</option><option>3D action prototype</option><option>3D puzzle prototype</option><option>Top-down action prototype</option><option>Platformer vertical slice</option><option>Cozy management prototype</option><option>UI-heavy strategy prototype</option></select></Field><Field label="Prototype size"><select value={form.duration} onChange={(event) => update('duration', event.target.value)}><option>Weekend prototype</option><option>1–2 week build</option><option>1 month vertical slice</option><option>Small polished demo</option></select></Field></div><div className="preset-row"><span className="preset-label mono">QUICK START</span><button className="preset" onClick={() => applyPreset({ topic: 'A cozy 2D puzzle game about restoring a lighthouse', audience: 'Players who like cozy puzzle games', format: '2D puzzle prototype' })}>Cozy puzzle</button><button className="preset" onClick={() => applyPreset({ topic: 'A fast top-down game where every dash changes the arena', audience: 'Players who like short action runs', format: 'Top-down action prototype' })}>Action loop</button><button className="preset" onClick={() => applyPreset({ topic: 'A tiny robot garden that players program with three commands', audience: 'Players who enjoy creative problem solving', format: 'Cozy management prototype' })}>System toy</button></div><div className="brief-actions"><span className="helper-text"><span className="signal-dot" /> AI will return 3 distinct game directions, not three versions of the same idea.</span><button className="button button-primary" onClick={generateIdeas} disabled={generating}>{generating ? <><span className="spinner" /> Forging ideas…</> : <><Icon name="spark" size={16} /> Generate ideas <Icon name="arrow" size={16} /></>}</button></div></section>
+      {showAd('brief') && <AdSlot placement="brief" />}
       <section className="ideas-section"><div className="section-header"><div><span className="eyebrow mono">02 / IDEA SHELF</span><h2>Pick the strongest game signal <span className="count-badge">{ideas.length}</span></h2></div><span className="section-caption">Compare by hook, core loop, and how realistic it is to build in Godot.</span></div><div className="idea-grid">{ideas.map((idea, index) => <IdeaCard key={idea.id} idea={idea} index={index} selected={idea.id === selectedId} onSelect={setSelectedId} />)}</div></section>
+      {showAd('ideas') && <AdSlot placement="ideas" />}
       <div className="notice"><span className="notice-mark"><Icon name="spark" size={14} /></span><span>{notice}</span></div>
       <footer><span>VideoForge / a focused planning desk for independent Godot developers</span><span className="mono">GODOT RESEARCH LINKS / YOUTUBE API OPTIONAL</span></footer>
+      {showAd('footer') && <AdSlot placement="footer" />}
     </main>
-    <ProductionBoard idea={selectedIdea} form={form} onCopy={copyBoard} />
+    <ProductionBoard idea={selectedIdea} form={form} onCopy={copyBoard} adSlot={showAd('board') && <AdSlot placement="board" />} />
   </div>
 }
 
